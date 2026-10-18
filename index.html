@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f3ff">
+  <meta name="description" content="A private, welcoming space to express what you're feeling.">
+  <title>YoursWellWisher — A space to be heard</title>
+  <style>
+    :root {
+      --ink: #29243a; --muted: #716b7e; --purple: #7661a8;
+      --purple-dark: #5d4a8d; --lavender: #eee8fa; --cream: #fbf8f2;
+      --peach: #f8e8dc; --line: #e9e3ef; --white: #fff;
+      --shadow: 0 18px 55px rgba(65, 48, 95, .10);
+      --radius: 24px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; color: var(--ink); background: var(--cream);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; cursor: pointer; }
+    .shell { width: min(1120px, calc(100% - 36px)); margin: 0 auto; }
+    header { padding: 17px 0; }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 760; letter-spacing: -.4px; }
+    .brand-mark {
+      width: 39px; height: 39px; display: grid; place-items: center; border-radius: 14px;
+      background: var(--lavender); color: var(--purple-dark); font-size: 21px;
+    }
+    .brand span:last-child { font-size: 17px; }
+    .nav-links { display: flex; align-items: center; gap: 25px; color: var(--muted); font-size: 14px; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .btn {
+      border: 0; border-radius: 999px; padding: 12px 19px; font-weight: 680;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      transition: transform .18s ease, background .18s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--purple); color: white; box-shadow: 0 8px 20px rgba(118,97,168,.22); }
+    .btn-primary:hover { background: var(--purple-dark); }
+    .btn-soft { background: white; color: var(--purple-dark); border: 1px solid var(--line); }
+    .btn-text { background: transparent; color: var(--muted); padding-inline: 12px; }
+    .hero { padding: 44px 0 54px; }
+    .hero-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 42px; align-items: center; }
+    .eyebrow {
+      display: inline-flex; gap: 8px; align-items: center; padding: 7px 12px;
+      background: #f0eafa; border-radius: 999px; color: var(--purple-dark);
+      font-size: 12px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase;
+    }
+    h1 { font-size: clamp(40px, 6vw, 66px); line-height: 1.04; letter-spacing: -2.7px; margin: 19px 0 18px; max-width: 650px; }
+    h1 em { color: var(--purple); font-style: normal; }
+    .hero-copy { max-width: 530px; color: var(--muted); font-size: 17px; }
+    .hero-buttons { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 27px; }
+    .trust-line { margin-top: 20px; color: var(--muted); font-size: 12px; display: flex; gap: 8px; align-items: center; }
+    .hero-art {
+      min-height: 380px; border-radius: 38px; position: relative; overflow: hidden;
+      background: linear-gradient(145deg, #eee8fa 0%, #f8e9df 100%);
+      display: grid; place-items: center; box-shadow: var(--shadow);
+    }
+    .orb { position: absolute; border-radius: 50%; filter: blur(1px); }
+    .orb.one { width: 210px; height: 210px; background: rgba(255,255,255,.48); top: -48px; right: -28px; }
+    .orb.two { width: 160px; height: 160px; background: rgba(212,197,235,.55); bottom: -55px; left: -30px; }
+    .chat-card {
+      position: relative; width: min(78%, 330px); padding: 22px; border-radius: 25px;
+      background: rgba(255,255,255,.88); box-shadow: 0 20px 55px rgba(70,55,100,.14);
+      transform: rotate(-2deg);
+    }
+    .tiny-label { color: var(--purple); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+    .chat-card h3 { margin: 7px 0 13px; font-size: 22px; line-height: 1.2; letter-spacing: -.6px; }
+    .bubble { padding: 12px 14px; border-radius: 17px 17px 17px 5px; background: #f2eef8; color: #514967; font-size: 13px; margin: 9px 0; }
+    .bubble.reply { background: #f9eee7; border-radius: 17px 17px 5px 17px; margin-left: 25px; }
+    .spark { position: absolute; font-size: 27px; }
+    .spark.s1 { top: 48px; left: 45px; } .spark.s2 { right: 42px; bottom: 54px; }
+    section { padding: 54px 0; }
+    .section-head { max-width: 620px; margin: 0 auto 28px; text-align: center; }
+    .section-head h2 { font-size: clamp(27px, 4vw, 38px); letter-spacing: -1.2px; line-height: 1.15; margin: 0 0 10px; }
+    .section-head p { color: var(--muted); margin: 0; }
+    .choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .choice {
+      background: white; border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 23px; min-height: 220px; box-shadow: 0 8px 25px rgba(65,48,95,.04);
+    }
+    .choice-icon { width: 49px; height: 49px; border-radius: 16px; display: grid; place-items: center; font-size: 23px; margin-bottom: 18px; }
+    .choice:nth-child(1) .choice-icon { background: #eee8fa; }
+    .choice:nth-child(2) .choice-icon { background: #f9e9df; }
+    .choice:nth-child(3) .choice-icon { background: #e8f0e8; }
+    .choice h3 { margin: 0 0 7px; font-size: 18px; }
+    .choice p { margin: 0 0 15px; color: var(--muted); font-size: 14px; }
+    .choice a { color: var(--purple-dark); font-size: 13px; font-weight: 750; }
+    .how { background: #f2eef8; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .step { padding: 20px; }
+    .number { color: var(--purple); font-weight: 850; font-size: 13px; }
+    .step h3 { margin: 7px 0; font-size: 17px; }
+    .step p { color: var(--muted); font-size: 14px; margin: 0; }
+    .promise {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 25px; align-items: center;
+      background: white; border: 1px solid var(--line); border-radius: 30px; padding: 30px;
+    }
+    .promise h2 { font-size: 30px; line-height: 1.15; letter-spacing: -1px; margin: 0 0 12px; }
+    .promise p { color: var(--muted); margin: 0; }
+    .promise-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .promise-item { background: var(--cream); padding: 13px; border-radius: 15px; font-size: 13px; font-weight: 650; }
+    .dot { color: #729477; margin-right: 6px; }
+    .closing { text-align: center; padding: 65px 20px; background: linear-gradient(130deg, #eee8fa, #f9e9df); border-radius: 30px; }
+    .closing h2 { font-size: clamp(29px, 4vw, 42px); letter-spacing: -1.4px; margin: 0 0 10px; }
+    .closing p { color: var(--muted); margin: 0 auto 22px; max-width: 470px; }
+    footer { padding: 25px 0 35px; color: var(--muted); font-size: 12px; }
+    .footer-row { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 20px; }
+    .notice { font-size: 11px; max-width: 650px; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 140%);
+      background: #302a40; color: white; border-radius: 14px; padding: 13px 17px;
+      font-size: 13px; width: max-content; max-width: calc(100% - 30px);
+      box-shadow: var(--shadow); transition: transform .25s ease; z-index: 5;
+    }
+    .toast.show { transform: translate(-50%, 0); }
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 30px, 540px); }
+      .nav-links { display: none; }
+      .nav-actions .btn-text { display: none; }
+      .nav-actions .btn { padding: 10px 14px; font-size: 13px; }
+      .hero { padding: 25px 0 35px; }
+      .hero-grid { grid-template-columns: 1fr; gap: 28px; }
+      h1 { font-size: clamp(42px, 12vw, 57px); letter-spacing: -2px; }
+      .hero-copy { font-size: 15px; }
+      .hero-art { min-height: 300px; border-radius: 28px; }
+      .chat-card { width: min(82%, 315px); }
+      section { padding: 40px 0; }
+      .choice-grid, .steps { grid-template-columns: 1fr; }
+      .choice { min-height: 0; }
+      .promise { grid-template-columns: 1fr; padding: 23px; }
+      .promise-list { grid-template-columns: 1fr 1fr; }
+      .closing { padding: 45px 18px; }
+      .footer-row { display: block; }
+      .notice { margin-top: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell nav">
+      <a class="brand" href="#" aria-label="YoursWellWisher home">
+        <span class="brand-mark">♡</span><span>YoursWellWisher</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#support">Ways to feel supported</a>
+        <a href="#how">How it works</a>
+        <a href="#promise">Your privacy</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn btn-text" data-demo="Sign in">Log in</button>
+        <button class="btn btn-primary" data-demo="Create account">Get started <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="shell hero-grid">
+        <div>
+          <div class="eyebrow"><span aria-hidden="true">✦</span> A little space, just for you</div>
+          <h1>You don't have to carry it <em>all alone.</em></h1>
+          <p class="hero-copy">Some feelings are hard to say out loud. Find a calm, private space to write, talk, and feel heard — at your own pace.</p>
+          <div class="hero-buttons">
+            <a class="btn btn-primary" href="#support">Find your kind of support <span aria-hidden="true">→</span></a>
+            <a class="btn btn-soft" href="#how">How it works</a>
+          </div>
+          <div class="trust-line"><span aria-hidden="true">🔒</span> Private by design <span>·</span> No video calls <span>·</span> Adults 18+</div>
+        </div>
+        <div class="hero-art" aria-label="Illustration of a gentle, private conversation">
+          <div class="orb one"></div><div class="orb two"></div>
+          <span class="spark s1">✧</span><span class="spark s2">♡</span>
+          <div class="chat-card">
+            <div class="tiny-label">A gentle reminder</div>
+            <h3>You can start with just one sentence.</h3>
+            <div class="bubble">I don't really know how I'm feeling today.</div>
+            <div class="bubble reply">That's okay. We can take it one moment at a time.</div>
+            <div class="tiny-label" style="margin-top:14px">No pressure. Your pace.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="support">
+      <div class="shell">
+        <div class="section-head">
+          <h2>Choose what feels comfortable</h2>
+          <p>There isn't one right way to express yourself. Start with the option that feels easiest today.</p>
+        </div>
+        <div class="choice-grid">
+          <article class="choice">
+            <div class="choice-icon" aria-hidden="true">✧</div>
+            <h3>Talk with an AI companion</h3>
+            <p>A private text-based space to sort through thoughts, reflect, and explore gentle wellbeing exercises.</p>
+            <a href="#" data-demo="AI companion">Explore AI support →</a>
+          </article>
+          <article class="choice">
+            <div class="choice-icon" aria-hidden="true">☏</div>
+            <h3>Speak with a human listener</h3>
+            <p>Choose a time to connect with a trained listener through an audio-only session — no video.</p>
+            <a href="#" data-demo="Human listener booking">Explore audio support →</a>
+          </article>
+          <article class="choice">
+            <div class="choice-icon" aria-hidden="true">✎</div>
+            <h3>Write it out privately</h3>
+            <p>Put your feelings into words in a personal journal. You decide what to keep or delete.</p>
+            <a href="#" data-demo="Private journal">Explore journaling →</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="how" id="how">
+      <div class="shell">
+        <div class="section-head">
+          <h2>Your space. Your pace.</h2>
+          <p>Getting started should feel simple, not overwhelming.</p>
+        </div>
+        <div class="steps">
+          <div class="step"><div class="number">01 / MAKE IT YOURS</div><h3>Create a private account</h3><p>Use a private account and choose an optional display name that doesn't reveal your identity to other users.</p></div>
+          <div class="step"><div class="number">02 / CHOOSE YOUR WAY</div><h3>Pick the support that fits</h3><p>Chat with an AI companion, write privately, or look for an available human-listener session.</p></div>
+          <div class="step"><div class="number">03 / TAKE YOUR TIME</div><h3>Share only what you want</h3><p>There is no pressure to explain everything. You are in control of what you choose to share.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="promise">
+      <div class="shell">
+        <div class="promise">
+          <div>
+            <div class="eyebrow">Your comfort matters</div>
+            <h2>A supportive space should respect your boundaries.</h2>
+            <p>We are designing YoursWellWisher around privacy, consent, and clear expectations from the beginning.</p>
+          </div>
+          <div class="promise-list">
+            <div class="promise-item"><span class="dot">●</span> No video sessions</div>
+            <div class="promise-item"><span class="dot">●</span> Optional display name</div>
+            <div class="promise-item"><span class="dot">●</span> Clear consent choices</div>
+            <div class="promise-item"><span class="dot">●</span> Report and block controls</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="shell closing">
+        <h2>Whenever you're ready, begin gently.</h2>
+        <p>You don't need the perfect words. You can start exactly where you are.</p>
+        <button class="btn btn-primary" data-demo="Get started">Find your safe space <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="shell footer-row">
+      <div><strong>YoursWellWisher</strong> · A space to be heard.</div>
+      <div class="notice">YoursWellWisher is being developed as an emotional-wellness and support platform. It is not a medical service, therapy, or emergency response service. If you may be in immediate danger, contact local emergency services or a trusted person.</div>
+    </div>
+  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite">This is a homepage preview. Account and support features will be added in later steps.</div>
+  <script>
+    const toast = document.getElementById('toast');
+    let toastTimer;
+    document.querySelectorAll('[data-demo]').forEach((el) => {
+      el.addEventListener('click', (event) => {
+        event.preventDefault();
+        toast.textContent = `${el.dataset.demo}: coming in a later build step. This preview does not collect or save personal information.`;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+      });
+    });
+  </script>
+</body>
+</html>
