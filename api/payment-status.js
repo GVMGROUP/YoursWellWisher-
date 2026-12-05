@@ -24,16 +24,20 @@ export default async function handler(request,response) {
   });
   const provider=await providerResponse.json();
   if(!providerResponse.ok)return response.status(502).json({error:'Could not verify payment'});
-  const status=provider.order_status==='PAID'?'SUCCESS':provider.order_status==='ACTIVE'?'PENDING':'FAILED';
-  await supabase.from('payments').update({status,updated_at:new Date().toISOString()}).eq('id',payment.id);
-
+  const providerStatus=provider.order_status==='PAID'?'SUCCESS':provider.order_status==='ACTIVE'?'PENDING':'FAILED';
+  let status=payment.status==='SUCCESS'?'SUCCESS':providerStatus;
   if(status==='SUCCESS'){
-    const periodEnd=payment.metadata?.billing==='yearly'?new Date():new Date();
-    if(payment.metadata?.billing==='yearly')periodEnd.setFullYear(periodEnd.getFullYear()+1);else periodEnd.setMonth(periodEnd.getMonth()+1);
-    await supabase.from('subscriptions').update({
-      plan:payment.plan,status:'active',provider_subscription_id:orderId,
-      current_period_start:new Date().toISOString(),current_period_end:periodEnd.toISOString(),updated_at:new Date().toISOString()
-    }).eq('user_id',user.id);
+    const {data:confirmed,error:confirmationError}=await supabase.rpc('confirm_cashfree_payment',{
+      p_order_id:orderId,
+      p_cashfree_payment_id:provider.cf_payment_id?.toString() || null
+    });
+    if(confirmationError||!confirmed)return response.status(500).json({error:'Payment was received but subscription activation failed. Please contact support.'});
+  }else if(payment.status!=='SUCCESS'){
+    const {error:updateError}=await supabase.from('payments')
+      .update({status,updated_at:new Date().toISOString()})
+      .eq('id',payment.id)
+      .neq('status','SUCCESS');
+    if(updateError)return response.status(500).json({error:'Could not update payment status'});
   }
   return response.status(200).json({status,provider_order_status:provider.order_status});
 }

@@ -21,21 +21,67 @@ export default async function handler(request,response) {
   const { data:{user}, error } = await supabase.auth.getUser(token);
   if (error || !user) return json(response,401,{error:'Invalid session'});
 
-  const { plan, customerName, customerEmail, customerPhone } = request.body || {};
+  const { plan, customerPhone } = request.body || {};
   const planConfig = {
     standard_monthly:{plan:'standard',amount:9900,billing:'monthly'},
     standard_yearly:{plan:'standard',amount:99900,billing:'yearly'},
     premium_monthly:{plan:'premium',amount:29900,billing:'monthly'}
   };
   if (!planConfig[plan]) return json(response,400,{error:'Invalid plan'});
-  if (customerPhone && !/^\d{10}$/.test(String(customerPhone))) return json(response,400,{error:'A valid 10-digit Indian mobile number is required'});
+  if (!/^[6-9]\d{9}$/.test(String(customerPhone || ''))) return json(response,400,{error:'A valid 10-digit Indian mobile number is required'});
+
+  const stalePendingCutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const {error:stalePaymentError}=await supabase.from('payments')
+    .update({status:'EXPIRED',updated_at:new Date().toISOString()})
+    .eq('user_id',user.id)
+    .eq('status','PENDING')
+    .lt('created_at',stalePendingCutoff);
+  if(stalePaymentError)return json(response,500,{error:'Could not check pending payments'});
+
+  const {data:pendingPayment,error:pendingPaymentError}=await supabase.from('payments')
+    .select('id')
+    .eq('user_id',user.id)
+    .eq('status','PENDING')
+    .maybeSingle();
+  if(pendingPaymentError)return json(response,500,{error:'Could not check pending payments'});
+  if(pendingPayment)return json(response,409,{error:'A payment is already awaiting confirmation. Please wait a few minutes or try again later.'});
+
+  const {data:currentSubscription,error:subscriptionError}=await supabase
+    .from('subscriptions')
+    .select('status,current_period_end')
+    .eq('user_id',user.id)
+    .maybeSingle();
+  if(subscriptionError)return json(response,500,{error:'Could not check current subscription'});
+  if(currentSubscription?.status==='active' && new Date(currentSubscription.current_period_end).getTime()>Date.now()){
+    return json(response,409,{error:'You already have an active subscription. It must expire before another plan is purchased.'});
+  }
 
   const customerId = `yww_${crypto.createHash('sha256').update(user.id).digest('hex').slice(0,20)}`;
   const orderId = `yww_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
   const environment = process.env.CASHFREE_ENVIRONMENT === 'production' ? 'api.cashfree.com' : 'sandbox.cashfree.com';
   const amount = planConfig[plan].amount / 100;
 
-  const orderResponse = await fetch(`https://${environment}/pg/orders`,{
+  const returnUrl = new URL(process.env.CASHFREE_RETURN_URL || 'https://yourswellwisher.vercel.app/');
+  returnUrl.pathname = '/';
+  returnUrl.search = '';
+  returnUrl.searchParams.set('order_id',orderId);
+
+  const {error:paymentError} = await supabase.from('payments').insert({
+    user_id:user.id,
+    cashfree_order_id:orderId,
+    plan:planConfig[plan].plan,
+    amount_paise:planConfig[plan].amount,
+    status:'PENDING',
+    metadata:{billing:planConfig[plan].billing}
+  });
+  if (paymentError) {
+    if(paymentError.code==='23505')return json(response,409,{error:'A payment is already awaiting confirmation. Please wait a few minutes or try again later.'});
+    return json(response,500,{error:'Could not record payment'});
+  }
+
+  let orderResponse;
+  try {
+    orderResponse = await fetch(`https://${environment}/pg/orders`,{
     method:'POST',
     headers:{
       'content-type':'application/json',
@@ -49,26 +95,28 @@ export default async function handler(request,response) {
       order_currency:'INR',
       customer_details:{
         customer_id:customerId,
-        customer_name:(customerName || 'Anonymous Member').slice(0,80),
-        customer_email:customerEmail || user.email,
-        customer_phone:String(customerPhone || '9999999999')
+        customer_name:'Anonymous Member',
+        customer_email:user.email,
+        customer_phone:String(customerPhone)
       },
-      order_meta:{return_url:process.env.CASHFREE_RETURN_URL || 'https://yourswellwisher.vercel.app/dashboard'}
+      order_meta:{return_url:returnUrl.toString()}
     })
-  });
+    });
+  } catch {
+    return json(response,502,{error:'Cashfree could not be reached. Please try again later.'});
+  }
 
-  const order = await orderResponse.json();
-  if (!orderResponse.ok) return json(response,502,{error:'Payment order could not be created',provider:order.message || undefined});
-
-  const { error:paymentError } = await supabase.from('payments').insert({
-    user_id:user.id,
-    cashfree_order_id:orderId,
-    plan:planConfig[plan].plan,
-    amount_paise:planConfig[plan].amount,
-    status:'PENDING',
-    metadata:{billing:planConfig[plan].billing}
-  });
-  if (paymentError) return json(response,500,{error:'Could not record payment'});
+  let order;
+  try {
+    order = await orderResponse.json();
+  } catch {
+    return json(response,502,{error:'Cashfree returned an invalid order response'});
+  }
+  if (!orderResponse.ok) {
+    const {error:updateError}=await supabase.from('payments').update({status:'FAILED',updated_at:new Date().toISOString()}).eq('cashfree_order_id',orderId);
+    if(updateError)return json(response,500,{error:'Cashfree order failed and payment status could not be updated'});
+    return json(response,502,{error:'Payment order could not be created',provider:order.message || undefined});
+  }
 
   return json(response,200,{
     order_id:orderId,

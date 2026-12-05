@@ -8,7 +8,7 @@ This application requires real Supabase and Cashfree credentials. No credentials
 
 1. Copy `.env.example` to `.env.local`.
 2. Create a Supabase project.
-3. Run both migration files in `supabase/migrations` using the Supabase SQL editor.
+3. Run all SQL migration files in `supabase/migrations` in numeric order using the Supabase SQL editor.
 4. In Supabase Auth, enable email/password and configure the site URL and redirect URLs.
 5. Set the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` values.
 6. Set server-only `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, Cashfree, and webhook values in Vercel Project Settings.
@@ -22,8 +22,10 @@ Execute in order:
 
 - `supabase/migrations/001_initial_schema.sql`
 - `supabase/migrations/002_admin_and_entitlements.sql`
+- `supabase/migrations/003_existing_accounts_and_public_profiles.sql`
+- `supabase/migrations/004_subscription_lifecycle.sql`
 
-The schema creates profiles, trials, subscriptions, payments, community content, guide workflows, conversations, messages, audio requests, reports, blocks, notifications, and audit records. Row Level Security is enabled.
+The schema creates profiles, trials, subscriptions, payments, community content, guide workflows, conversations, messages, audio requests, reports, blocks, notifications, and audit records. Row Level Security is enabled. The third migration backfills accounts created before setup and exposes only anonymous usernames for public community rendering. The fourth migration makes Cashfree payment confirmation idempotent and expires trials/subscriptions with a persistent notification from the daily Vercel cron.
 
 To create the first admin, update the profile directly in Supabase after the account exists:
 
@@ -44,7 +46,7 @@ where id = 'GUIDE_AUTH_USER_UUID';
 
 Create Cashfree orders only through `/api/payment-order`. Payment success is never trusted directly from browser state. The server creates orders and verifies server-side status through `/api/payment-status` and signed webhook events.
 
-Cashfree webhook secrets must match the secret configured for the webhook in the Cashfree dashboard. Configure `CASHFREE_WEBHOOK_SECRET` with that secret. Production payments have processing fees and settlement terms determined by Cashfree.
+Cashfree webhook secrets must match the secret configured for the webhook in the Cashfree dashboard. Configure `CASHFREE_WEBHOOK_SECRET` with that secret. The Cashfree return page checks order status server-side; webhooks provide the asynchronous confirmation path. Production payments have processing fees and settlement terms determined by Cashfree.
 
 ## Local development
 

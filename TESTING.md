@@ -31,8 +31,12 @@
 - [ ] `/api/payment-status` verifies with Cashfree server-side.
 - [ ] Signed webhook updates payment and subscription once.
 - [ ] Duplicate webhook deliveries are ignored.
+- [ ] Replaying a successful payment status or webhook does not extend the subscription period twice.
+- [ ] A user cannot create overlapping pending Cashfree orders.
+- [ ] Returning from Cashfree verifies the order and opens the dashboard only after server confirmation.
 - [ ] Failed payments do not activate entitlements.
 - [ ] Monthly and annual periods have correct expiry dates.
+- [ ] Daily expiry job marks ended trials/subscriptions expired and creates a dashboard notification once.
 
 ## Guidance
 - [ ] Only approved guide profiles appear publicly.

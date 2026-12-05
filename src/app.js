@@ -12,6 +12,10 @@ let toastTimer;
 let session = null;
 let profile = null;
 let subscription = null;
+let pendingDialog = null;
+let pendingPlan = null;
+let lastSubscriptionNotice = null;
+let paymentReturnOrder = null;
 
 function showToast(message) {
   toast.textContent = message;
@@ -49,9 +53,43 @@ async function requireAuth() {
 }
 
 document.querySelectorAll('[data-open]').forEach((element) => {
-  element.addEventListener('click', (event) => {
+  element.addEventListener('click', async (event) => {
     event.preventDefault();
-    openDialog(element.dataset.open);
+    const name = element.dataset.open;
+    if (['support-picker','companion','journal','booking'].includes(name)) {
+      if (!await requireSupabase()) {
+        openDialog('account');
+        return;
+      }
+      const {data:{session:currentSession}} = await supabase.auth.getSession();
+      session = currentSession;
+      if (!session) {
+        pendingDialog = name;
+        openDialog('account');
+        showToast('Please log in or create an account to continue.');
+        return;
+      }
+    }
+    openDialog(name);
+    if (name === 'journal') await renderJournal();
+  });
+});
+document.querySelectorAll('[data-plan-buy]').forEach((button) => {
+  button.addEventListener('click', async () => {
+    const plan = button.dataset.planBuy;
+    if (!await requireSupabase()) {
+      openDialog('account');
+      return;
+    }
+    const {data:{session:currentSession}} = await supabase.auth.getSession();
+    session = currentSession;
+    if (!session) {
+      pendingPlan = plan;
+      openDialog('account');
+      showToast('Log in or create an account to continue to secure checkout.');
+      return;
+    }
+    await createPayment(plan);
   });
 });
 document.querySelectorAll('[data-close]').forEach((button) => {
@@ -104,6 +142,7 @@ async function loadAccount() {
   profile = profileRow;
   subscription = subscriptionRow;
   updateAccountNavigation();
+  notifySubscriptionStatus();
 }
 
 function updateAccountNavigation() {
@@ -117,6 +156,33 @@ function updateAccountNavigation() {
   });
   const name = document.getElementById('dashboard-name');
   if (name) name.textContent = profile.anonymous_username;
+}
+
+function notifySubscriptionStatus() {
+  if (!subscription?.current_period_end) return;
+  const end = new Date(subscription.current_period_end);
+  if (Number.isNaN(end.getTime())) return;
+  const now = Date.now();
+  const remaining = end.getTime() - now;
+  const isTrial = subscription.plan === 'trial';
+  let message = '';
+  if (subscription.status === 'expired' || remaining <= 0) {
+    message = isTrial ? 'Your free trial has ended. Choose a plan to continue.' : 'Your subscription has expired. Choose a plan to renew.';
+  } else if (remaining <= 3 * 24 * 60 * 60 * 1000) {
+    const days = Math.max(1, Math.ceil(remaining / (24 * 60 * 60 * 1000)));
+    message = `${isTrial ? 'Your free trial' : 'Your subscription'} ends in ${days} day${days === 1 ? '' : 's'}.`;
+  }
+  const noticeKey = `${subscription.id}:${subscription.status}:${subscription.current_period_end}`;
+  if (message && noticeKey !== lastSubscriptionNotice) {
+    lastSubscriptionNotice = noticeKey;
+    showToast(message);
+  }
+}
+
+function hasPremiumAccess() {
+  return subscription?.plan === 'premium'
+    && subscription.status === 'active'
+    && new Date(subscription.current_period_end).getTime() > Date.now();
 }
 
 document.getElementById('account-form').addEventListener('submit', async (event) => {
@@ -146,10 +212,24 @@ document.getElementById('account-form').addEventListener('submit', async (event)
       signedIn = true;
       showToast('Welcome back.');
     }
+    const purchasePlan = signedIn ? pendingPlan : null;
+    const destination = signedIn && !purchasePlan ? pendingDialog : null;
+    if (signedIn) {
+      pendingDialog = null;
+      pendingPlan = null;
+    }
     document.getElementById('account-dialog').close();
-    if (signedIn) await openDashboard();
+    if (purchasePlan) {
+      await createPayment(purchasePlan);
+      return;
+    } else if (signedIn && destination) {
+      openDialog(destination);
+      if (destination === 'journal') await renderJournal();
+    } else if (signedIn) {
+      await openDashboard();
+    }
     await loadAccount();
-    if (signedIn) await renderOverview();
+    if (signedIn && !destination) await renderOverview();
   } catch (error) {
     errorElement.textContent = error.message || 'Authentication failed.';
   }
@@ -177,9 +257,40 @@ document.getElementById('forgot-password').addEventListener('click', async () =>
 if (supabase) {
   supabase.auth.onAuthStateChange(async () => {
     await loadAccount();
+    await processPaymentReturn();
   });
 }
 loadAccount();
+
+async function processPaymentReturn() {
+  const orderId=new URLSearchParams(location.search).get('order_id');
+  if(!supabase||!orderId||paymentReturnOrder===orderId)return;
+  const {data:{session:currentSession}}=await supabase.auth.getSession();
+  if(!currentSession)return;
+  paymentReturnOrder=orderId;
+  try{
+    const response=await fetch(`/api/payment-status?order_id=${encodeURIComponent(orderId)}`,{
+      headers:{authorization:`Bearer ${currentSession.access_token}`}
+    });
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Payment status could not be verified');
+    if(result.status==='SUCCESS'){
+      showToast('Payment verified. Your subscription is active.');
+      await loadAccount();
+      openDialog('dashboard');
+      await renderOverview();
+      history.replaceState({},document.title,location.pathname);
+    }else if(result.status==='FAILED'||result.status==='CANCELLED'){
+      showToast('Payment was not completed. You can choose a plan and try again.');
+      history.replaceState({},document.title,location.pathname);
+    }else{
+      showToast('Your payment is still processing. We will update your subscription once Cashfree confirms it.');
+    }
+  }catch(error){
+    paymentReturnOrder=null;
+    showToast(error.message);
+  }
+}
 
 async function openDashboard() {
   if (!await requireAuth()) return;
@@ -205,12 +316,19 @@ async function renderOverview() {
   const content=document.getElementById('dashboard-content');
   const trialEnd=subscription?.plan==='trial' ? new Date(subscription.current_period_end).toLocaleDateString() : null;
   const planLabel=subscription?.plan==='premium'?'Premium Guidance':subscription?.plan==='standard'?'Standard':subscription?.plan==='trial'?'Free Trial':'Trial';
+  const {data:notifications,error:notificationError}=await supabase.from('notifications')
+    .select('id,title,body,created_at')
+    .eq('user_id',session.user.id)
+    .order('created_at',{ascending:false})
+    .limit(10);
   document.getElementById('dashboard-plan').textContent=planLabel;
   content.innerHTML=`
     <h3>Welcome, ${escapeHtml(profile?.anonymous_username || 'Member')}</h3>
     <div class="status-card"><strong>${planLabel}</strong>${trialEnd?`Free trial ends ${trialEnd}.`:'Manage or renew your subscription from Plans.'}</div>
     <div class="status-card"><strong>Privacy reminder</strong>Messages are retained for no more than six months. You can delete your account at any time.</div>
     <div class="status-card"><strong>Support notice</strong>Motivational guidance is not psychotherapy, psychiatric care, or emergency support.</div>
+    ${notificationError?`<div class="status-card"><strong>Notifications unavailable</strong>${escapeHtml(notificationError.message)}</div>`:''}
+    ${notifications?.length?`<div class="notification-list" aria-label="Recent notifications"><h3>Notifications</h3>${notifications.map(item=>`<div class="status-card"><strong>${escapeHtml(item.title)}</strong>${escapeHtml(item.body||'')}<small>${new Date(item.created_at).toLocaleString()}</small></div>`).join('')}</div>`:''}
   `;
 }
 
@@ -246,12 +364,16 @@ async function renderCommunity() {
 
 async function loadCommunityFeed() {
   const feed=document.getElementById('community-feed');
-  const {data,error}=await supabase.from('posts').select('*,profiles:author_id(anonymous_username)').eq('visibility','community').eq('moderation_status','approved').order('created_at',{ascending:false}).limit(30);
+  const {data,error}=await supabase.from('posts').select('*').eq('visibility','community').eq('moderation_status','approved').order('created_at',{ascending:false}).limit(30);
   if(error){feed.innerHTML=`<p>${escapeHtml(error.message)}</p>`;return;}
   if(!data?.length){feed.innerHTML='<div class="empty-state">No community posts yet. A gentle first share would be welcome.</div>';return;}
+  const authorIds=[...new Set(data.map(post=>post.author_id))];
+  const {data:authors,error:authorsError}=await supabase.from('public_profiles').select('id,anonymous_username').in('id',authorIds);
+  if(authorsError){feed.innerHTML=`<p>${escapeHtml(authorsError.message)}</p>`;return;}
+  const authorNames=new Map((authors||[]).map(author=>[author.id,author.anonymous_username]));
   feed.innerHTML=data.map(post=>`
     <article class="feed-post" data-post-id="${post.id}">
-      <div class="post-meta"><strong>${escapeHtml(post.profiles?.anonymous_username||'Anonymous member')}</strong><span>${new Date(post.created_at).toLocaleString()}</span></div>
+      <div class="post-meta"><strong>${escapeHtml(authorNames.get(post.author_id)||'Anonymous member')}</strong><span>${new Date(post.created_at).toLocaleString()}</span></div>
       <div class="post-body">${escapeHtml(post.body)}</div>
       <div class="post-actions">
         <button type="button" data-reaction="care">♡ Care</button>
@@ -289,8 +411,15 @@ async function loadCommunityFeed() {
   for(const post of data){
     const list=document.getElementById(`comments-${post.id}`);
     if(!list)continue;
-    const {data:comments}=await supabase.from('comments').select('*,profiles:author_id(anonymous_username)').eq('post_id',post.id).eq('moderation_status','approved').order('created_at');
-    list.innerHTML=(comments||[]).map(comment=>`<div class="comment-row"><small>${escapeHtml(comment.profiles?.anonymous_username||'Anonymous')}</small><p>${escapeHtml(comment.body)}</p></div>`).join('');
+    const {data:comments,error:commentsError}=await supabase.from('comments').select('*').eq('post_id',post.id).eq('moderation_status','approved').order('created_at');
+    if(commentsError){list.innerHTML=`<p>${escapeHtml(commentsError.message)}</p>`;continue;}
+    const commentAuthorIds=[...new Set((comments||[]).map(comment=>comment.author_id))];
+    const {data:commentAuthors,error:commentAuthorsError}=commentAuthorIds.length
+      ? await supabase.from('public_profiles').select('id,anonymous_username').in('id',commentAuthorIds)
+      : {data:[],error:null};
+    if(commentAuthorsError){list.innerHTML=`<p>${escapeHtml(commentAuthorsError.message)}</p>`;continue;}
+    const commentAuthorNames=new Map((commentAuthors||[]).map(author=>[author.id,author.anonymous_username]));
+    list.innerHTML=(comments||[]).map(comment=>`<div class="comment-row"><small>${escapeHtml(commentAuthorNames.get(comment.author_id)||'Anonymous')}</small><p>${escapeHtml(comment.body)}</p></div>`).join('');
   }
 }
 
@@ -312,12 +441,14 @@ async function renderPlans() {
 async function createPayment(plan) {
   if(!await requireAuth())return;
   const {data:{session:currentSession}}=await supabase.auth.getSession();
-  const phone=prompt('Optional: Indian mobile number for payment (10 digits)');
+  const phone=prompt('Enter your 10-digit Indian mobile number to continue to Cashfree checkout.');
+  if(!phone)return;
+  if(!/^[6-9]\d{9}$/.test(phone.trim())){showToast('Enter a valid 10-digit Indian mobile number.');return;}
   try{
     const response=await fetch('/api/payment-order',{
       method:'POST',
       headers:{'content-type':'application/json','authorization':`Bearer ${currentSession.access_token}`},
-      body:JSON.stringify({plan,customerEmail:currentSession.user.email,customerPhone:phone||undefined})
+      body:JSON.stringify({plan,customerEmail:currentSession.user.email,customerPhone:phone.trim()})
     });
     const result=await response.json();
     if(!response.ok)throw new Error(result.error||'Payment could not be started');
@@ -342,7 +473,7 @@ function loadCashfreeSdk(){
 async function renderGuides(){
   const content=document.getElementById('dashboard-content');
   content.innerHTML='<h3>Verified guides</h3><p>Loading guides…</p>';
-  if(subscription?.plan!=='premium'){
+  if(!hasPremiumAccess()){
     content.innerHTML='<h3>Verified guides</h3><div class="status-card"><strong>Premium required</strong>Choose Premium Guidance to browse and contact verified guides.</div>';
     return;
   }
@@ -365,7 +496,7 @@ async function renderGuides(){
 async function renderMessages(){
   const content=document.getElementById('dashboard-content');
   content.innerHTML='<h3>Private conversations</h3><div class="status-card"><strong>No open conversation selected</strong>Choose a verified guide after an approved guidance request.</div>';
-  if(subscription?.plan!=='premium')return;
+  if(!hasPremiumAccess())return;
   const {data:conversations}=await supabase.from('conversations').select('*').or(`participant_a.eq.${session.user.id},participant_b.eq.${session.user.id}`).is('deleted_at',null);
   if(!conversations?.length)return;
   content.innerHTML='<h3>Private conversations</h3>'+conversations.map(conversation=>`
@@ -517,7 +648,7 @@ if(bookingForm){
   bookingForm.addEventListener('submit',async(event)=>{
     event.preventDefault();
     if(!await requireAuth())return;
-    if(subscription?.plan!=='premium'){showToast('Premium Guidance is required for audio session requests.');return;}
+    if(!hasPremiumAccess()){showToast('An active Premium Guidance subscription is required for audio session requests.');return;}
     const time=document.getElementById('booking-time').value;
     if(!time){showToast('Please choose a time.');return;}
     const [clock,meridiem]=time.split(' ');
