@@ -17,6 +17,76 @@ let pendingPlan = null;
 let lastSubscriptionNotice = null;
 let paymentReturnOrder = null;
 
+function pageFromLocation() {
+  if(location.hash==='#/app')return 'dashboard';
+  if(location.hash==='#/login')return 'login';
+  return 'home';
+}
+
+function renderPage(page) {
+  const changed=document.body.dataset.page!==page;
+  const isHome=page==='home';
+  document.getElementById('site-header').hidden=!isHome;
+  document.getElementById('landing-page').hidden=!isHome;
+  document.getElementById('site-footer').hidden=!isHome;
+  document.getElementById('login-page').hidden=page!=='login';
+  document.getElementById('dashboard-page').hidden=page!=='dashboard';
+  document.body.dataset.page=page;
+  if(changed)window.scrollTo(0,0);
+}
+
+function navigateToPage(page,replace=false) {
+  document.querySelectorAll('dialog[open]').forEach((dialog)=>dialog.close());
+  const hash=page==='login'?'#/login':page==='dashboard'?'#/app':'';
+  if(location.hash!==hash){
+    const url=`${location.pathname}${location.search}${hash}`;
+    if(replace)history.replaceState({},document.title,url);
+    else history.pushState({},document.title,url);
+  }
+  renderPage(page);
+}
+
+async function handleLocationRoute() {
+  const page=pageFromLocation();
+  if(page==='login'&&supabase){
+    const {data:{session:currentSession},error}=await supabase.auth.getSession();
+    if(error){
+      renderPage('login');
+      showToast(error.message);
+      return;
+    }
+    session=currentSession;
+    if(session){
+      navigateToPage('dashboard',true);
+      await renderOverview();
+      return;
+    }
+  }
+  if(page==='dashboard'){
+    if(!supabase){
+      navigateToPage('login',true);
+      showToast('Backend setup is required. Add the Supabase environment variables.');
+      return;
+    }
+    const {data:{session:currentSession},error}=await supabase.auth.getSession();
+    if(error){
+      navigateToPage('login',true);
+      showToast(error.message);
+      return;
+    }
+    session=currentSession;
+    if(!session){
+      navigateToPage('login',true);
+      showToast('Please log in to open your private space.');
+      return;
+    }
+    renderPage('dashboard');
+    await renderOverview();
+    return;
+  }
+  renderPage(page);
+}
+
 function showToast(message) {
   toast.textContent = message;
   toast.classList.add('show');
@@ -26,9 +96,18 @@ function showToast(message) {
 
 function openDialog(name) {
   const ids = {
-    account:'account-dialog', companion:'companion-dialog', journal:'journal-dialog',
-    booking:'booking-dialog', 'support-picker':'support-picker-dialog', dashboard:'dashboard-dialog'
+    companion:'companion-dialog', journal:'journal-dialog',
+    booking:'booking-dialog', 'support-picker':'support-picker-dialog'
   };
+  if(name==='account'){
+    navigateToPage('login');
+    if(!supabase)showToast('Backend setup is required. Add the Supabase environment variables.');
+    return;
+  }
+  if(name==='dashboard'){
+    navigateToPage('dashboard');
+    return;
+  }
   const dialog = document.getElementById(ids[name]);
   if (!dialog) return;
   document.querySelectorAll('dialog[open]').forEach((item) => item.close());
@@ -41,11 +120,17 @@ function openDialog(name) {
 async function requireAuth() {
   if (!supabase) {
     showToast('Backend setup is required. Add the Supabase environment variables.');
-    openDialog('account');
+    navigateToPage('login');
     return false;
   }
+  const {data:{session:currentSession},error}=await supabase.auth.getSession();
+  if(error){
+    showToast(error.message);
+    return false;
+  }
+  session=currentSession;
   if (!session) {
-    openDialog('account');
+    navigateToPage('login');
     showToast('Please log in or create an account to continue.');
     return false;
   }
@@ -56,12 +141,25 @@ document.querySelectorAll('[data-open]').forEach((element) => {
   element.addEventListener('click', async (event) => {
     event.preventDefault();
     const name = element.dataset.open;
+    if(name==='dashboard'){
+      await openDashboard();
+      return;
+    }
+    if(name==='account'){
+      const {data:{session:currentSession},error}=await supabase?.auth.getSession() || {data:{session:null},error:null};
+      if(error){showToast(error.message);return;}
+      session=currentSession;
+      if(session)await openDashboard();
+      else openDialog('account');
+      return;
+    }
     if (['support-picker','companion','journal','booking'].includes(name)) {
       if (!await requireSupabase()) {
         openDialog('account');
         return;
       }
-      const {data:{session:currentSession}} = await supabase.auth.getSession();
+      const {data:{session:currentSession},error} = await supabase.auth.getSession();
+      if(error){showToast(error.message);return;}
       session = currentSession;
       if (!session) {
         pendingDialog = name;
@@ -81,7 +179,8 @@ document.querySelectorAll('[data-plan-buy]').forEach((button) => {
       openDialog('account');
       return;
     }
-    const {data:{session:currentSession}} = await supabase.auth.getSession();
+    const {data:{session:currentSession},error} = await supabase.auth.getSession();
+    if(error){showToast(error.message);return;}
     session = currentSession;
     if (!session) {
       pendingPlan = plan;
@@ -94,6 +193,12 @@ document.querySelectorAll('[data-plan-buy]').forEach((button) => {
 });
 document.querySelectorAll('[data-close]').forEach((button) => {
   button.addEventListener('click', () => button.closest('dialog').close());
+});
+document.querySelectorAll('[data-home]').forEach((button) => {
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+    navigateToPage('home');
+  });
 });
 document.querySelectorAll('dialog').forEach((dialog) => {
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
@@ -114,6 +219,7 @@ document.querySelectorAll('[data-auth-mode]').forEach((button) => {
     displayNameField.hidden = mode !== 'register';
     ageConsent.hidden = mode !== 'register';
     authSubmit.textContent = mode === 'register' ? 'Create account' : 'Log in';
+    document.getElementById('account-title').textContent = mode === 'register' ? 'Create your private space' : 'Welcome back';
   });
 });
 
@@ -130,8 +236,9 @@ async function loadAccount() {
   if (!session) {
     profile = null;
     subscription = null;
-    document.querySelectorAll('[data-open="dashboard"]').forEach((item) => {
+    document.querySelectorAll('[data-account-nav][data-open="dashboard"]').forEach((item) => {
       item.dataset.open = 'account';
+      item.textContent = item.dataset.guestLabel || 'Log in';
     });
     return;
   }
@@ -147,12 +254,9 @@ async function loadAccount() {
 
 function updateAccountNavigation() {
   if (!profile) return;
-  document.querySelectorAll('[data-open="account"]').forEach((button) => {
-    button.textContent = 'Dashboard';
+  document.querySelectorAll('[data-account-nav][data-open="account"]').forEach((button) => {
+    button.textContent = 'My space';
     button.dataset.open = 'dashboard';
-  });
-  document.querySelectorAll('[data-open="dashboard"]').forEach((button) => {
-    button.addEventListener('click', (event) => { event.preventDefault(); openDashboard(); }, {once:true});
   });
   const name = document.getElementById('dashboard-name');
   if (name) name.textContent = profile.anonymous_username;
@@ -213,23 +317,21 @@ document.getElementById('account-form').addEventListener('submit', async (event)
       showToast('Welcome back.');
     }
     const purchasePlan = signedIn ? pendingPlan : null;
-    const destination = signedIn && !purchasePlan ? pendingDialog : null;
+    const destination = signedIn ? pendingDialog : null;
     if (signedIn) {
       pendingDialog = null;
       pendingPlan = null;
+      await loadAccount();
+      navigateToPage('dashboard');
+      await renderOverview();
     }
-    document.getElementById('account-dialog').close();
     if (purchasePlan) {
       await createPayment(purchasePlan);
       return;
     } else if (signedIn && destination) {
       openDialog(destination);
       if (destination === 'journal') await renderJournal();
-    } else if (signedIn) {
-      await openDashboard();
     }
-    await loadAccount();
-    if (signedIn && !destination) await renderOverview();
   } catch (error) {
     errorElement.textContent = error.message || 'Authentication failed.';
   }
@@ -255,17 +357,25 @@ document.getElementById('forgot-password').addEventListener('click', async () =>
 });
 
 if (supabase) {
-  supabase.auth.onAuthStateChange(async () => {
+  supabase.auth.onAuthStateChange(async (event) => {
     await loadAccount();
+    if(event==='SIGNED_OUT'&&pageFromLocation()==='dashboard')navigateToPage('home',true);
     await processPaymentReturn();
   });
 }
-loadAccount();
+window.addEventListener('hashchange',()=>handleLocationRoute().catch(error=>showToast(error.message)));
+async function initializeApplication(){
+  await loadAccount();
+  await handleLocationRoute();
+  await processPaymentReturn();
+}
+initializeApplication().catch(error=>showToast(error.message));
 
 async function processPaymentReturn() {
   const orderId=new URLSearchParams(location.search).get('order_id');
   if(!supabase||!orderId||paymentReturnOrder===orderId)return;
-  const {data:{session:currentSession}}=await supabase.auth.getSession();
+  const {data:{session:currentSession},error:sessionError}=await supabase.auth.getSession();
+  if(sessionError){showToast(sessionError.message);return;}
   if(!currentSession)return;
   paymentReturnOrder=orderId;
   try{
@@ -277,12 +387,15 @@ async function processPaymentReturn() {
     if(result.status==='SUCCESS'){
       showToast('Payment verified. Your subscription is active.');
       await loadAccount();
-      openDialog('dashboard');
-      await renderOverview();
-      history.replaceState({},document.title,location.pathname);
+      await openDashboard();
+      const returnUrl=new URL(location.href);
+      returnUrl.searchParams.delete('order_id');
+      history.replaceState({},document.title,returnUrl.toString());
     }else if(result.status==='FAILED'||result.status==='CANCELLED'){
       showToast('Payment was not completed. You can choose a plan and try again.');
-      history.replaceState({},document.title,location.pathname);
+      const returnUrl=new URL(location.href);
+      returnUrl.searchParams.delete('order_id');
+      history.replaceState({},document.title,returnUrl.toString());
     }else{
       showToast('Your payment is still processing. We will update your subscription once Cashfree confirms it.');
     }
@@ -537,7 +650,7 @@ async function renderPrivacy(){
   `;
   document.getElementById('logout-button').addEventListener('click',async()=>{
     await supabase.auth.signOut();
-    document.getElementById('dashboard-dialog').close();
+    navigateToPage('home');
     showToast('You have been logged out.');
   });
   document.getElementById('delete-account-button').addEventListener('click',async()=>{
@@ -545,7 +658,7 @@ async function renderPrivacy(){
     const {data:{session:currentSession}}=await supabase.auth.getSession();
     const response=await fetch('/api/account-delete',{method:'POST',headers:{authorization:`Bearer ${currentSession.access_token}`}});
     if(!response.ok){showToast('Account deletion could not be completed.');return;}
-    document.getElementById('dashboard-dialog').close();
+    navigateToPage('home');
     showToast('Account deleted.');
   });
   if(profile?.role==='admin'){
@@ -614,8 +727,12 @@ document.querySelectorAll('[data-open="journal"]').forEach(button=>button.addEve
 
 const chatForm=document.getElementById('chat-form');
 if(chatForm){
-  chatForm.addEventListener('submit',(event)=>{
+  chatForm.addEventListener('submit',async(event)=>{
     event.preventDefault();
+    if(!await requireAuth()){
+      pendingDialog='companion';
+      return;
+    }
     const input=document.getElementById('chat-input');
     const message=input.value.trim();
     if(!message)return;

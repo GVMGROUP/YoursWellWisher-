@@ -40,6 +40,18 @@
 .admin-table th,.admin-table td { text-align:left; border-bottom:1px solid var(--line); padding:9px }
 .danger-btn { background:#fff0ed; color:#9b3e33; border:1px solid #f0cbc4 }
 .auth-error { color:#9b3e33; font-size:12px; min-height:18px }
+.app-page[hidden] { display:none !important }
+.app-page { min-height:100vh; background:var(--cream) }
+.auth-page { display:grid; place-items:center; padding:24px }
+.auth-card { width:min(480px,100%); overflow:hidden; background:white; border:1px solid var(--line); border-radius:26px; box-shadow:var(--shadow) }
+.auth-card .dialog-head { min-height:72px }
+.auth-card .dialog-body { padding:22px }
+.dashboard-page { display:flex; flex-direction:column }
+.app-page-header { display:flex; align-items:center; gap:18px; min-height:74px; padding:12px max(18px,calc((100% - 1120px)/2)); background:white; border-bottom:1px solid var(--line) }
+.app-page-header .brand { margin-right:auto }
+.app-page-header h2 { margin:0; font-size:20px; letter-spacing:-.4px }
+.dashboard-page .dashboard-layout { width:min(1250px,100%); min-height:calc(100vh - 74px); margin:0 auto; flex:1 }
+.dashboard-page .dashboard-main { max-height:calc(100vh - 74px); flex:1 }
 @media(max-width:760px){
   .dashboard-layout { grid-template-columns:1fr }
   .dashboard-sidebar { border-right:0; border-bottom:1px solid var(--line) }
@@ -48,4 +60,9 @@
   .dashboard-main { max-height:calc(100vh - 220px); padding:16px }
   .plan-grid,.guide-grid { grid-template-columns:1fr }
   .composer-options { align-items:flex-start; flex-direction:column }
+  .app-page-header { min-height:62px; gap:8px; padding:10px 15px }
+  .app-page-header h2 { font-size:15px }
+  .app-page-header .btn { padding:8px 11px; font-size:12px }
+  .dashboard-page .dashboard-layout { min-height:calc(100vh - 62px) }
+  .dashboard-page .dashboard-main { max-height:calc(100vh - 220px) }
 }

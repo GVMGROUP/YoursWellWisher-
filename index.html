@@ -16,6 +16,7 @@
       --radius: 24px;
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0; color: var(--ink); background: var(--cream);
@@ -184,7 +185,7 @@
   </style>
 </head>
 <body>
-  <header>
+  <header id="site-header">
     <div class="shell nav">
       <a class="brand" href="#" aria-label="YoursWellWisher home">
         <span class="brand-mark">♡</span><span>YoursWellWisher</span>
@@ -195,13 +196,13 @@
         <a href="#promise">Your privacy</a>
       </nav>
       <div class="nav-actions">
-        <button class="btn btn-text" data-open="account">Log in</button>
-        <button class="btn btn-primary" data-open="account">Get started <span aria-hidden="true">→</span></button>
+        <button class="btn btn-text" data-open="account" data-account-nav data-guest-label="Log in">Log in</button>
+        <button class="btn btn-primary" data-open="account" data-account-nav data-guest-label="Get started">Get started <span aria-hidden="true">→</span></button>
       </div>
     </div>
   </header>
 
-  <main>
+  <main id="landing-page">
     <section class="hero">
       <div class="shell hero-grid">
         <div>
@@ -332,14 +333,15 @@
     </section>
   </main>
 
-  <footer>
+  <footer id="site-footer">
     <div class="shell footer-row">
       <div><strong>YoursWellWisher</strong> · A space to be heard. <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
       <div class="notice">YoursWellWisher is being developed as an emotional-wellness and support platform. It is not a medical service, therapy, or emergency response service. If you may be in immediate danger, contact local emergency services or a trusted person.</div>
     </div>
   </footer>
-  <dialog id="account-dialog" aria-labelledby="account-title">
-    <div class="dialog-head"><h2 id="account-title">Create your private space</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <main id="login-page" class="app-page auth-page" hidden aria-labelledby="account-title">
+    <div class="auth-card">
+    <div class="dialog-head"><h2 id="account-title">Welcome back</h2><button class="link-btn" type="button" data-home>Back to home</button></div>
     <form class="dialog-body" id="account-form">
       <div class="account-toggle" id="account-toggle">
         <button type="button" class="active" data-auth-mode="login">Log in</button>
@@ -354,7 +356,8 @@
       <button class="btn btn-primary" type="submit" id="auth-submit" style="width:100%">Log in</button>
       <button class="link-btn" type="button" id="forgot-password" style="display:block;margin:10px auto 0">Forgot password?</button>
     </form>
-  </dialog>
+    </div>
+  </main>
 
   <dialog id="companion-dialog" aria-labelledby="companion-title">
     <div class="dialog-head"><h2 id="companion-title">AI companion</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
@@ -419,8 +422,12 @@
     </div>
   </dialog>
 
-  <dialog id="dashboard-dialog" class="dashboard-dialog" aria-labelledby="dashboard-title">
-    <div class="dialog-head"><h2 id="dashboard-title">Your private dashboard</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+  <main id="dashboard-page" class="app-page dashboard-page" hidden aria-labelledby="dashboard-title">
+    <div class="app-page-header">
+      <a class="brand" href="#" data-home aria-label="YoursWellWisher home"><span class="brand-mark">♡</span><span>YoursWellWisher</span></a>
+      <h2 id="dashboard-title">Your private space</h2>
+      <button class="btn btn-soft" type="button" data-home>Back to website</button>
+    </div>
     <div class="dashboard-layout">
       <aside class="dashboard-sidebar">
         <div class="dashboard-user"><div class="plan-chip" id="dashboard-plan">Trial</div><div class="anonymous-name" id="dashboard-name">Member</div></div>
@@ -433,11 +440,11 @@
           <button type="button" data-panel="privacy">Privacy</button>
         </nav>
       </aside>
-      <main class="dashboard-main" id="dashboard-main">
+      <div class="dashboard-main" id="dashboard-main">
         <div id="dashboard-content"><p>Loading your dashboard…</p></div>
-      </main>
+      </div>
     </div>
-  </dialog>
+  </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
