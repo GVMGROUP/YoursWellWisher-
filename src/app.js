@@ -147,8 +147,9 @@ document.getElementById('account-form').addEventListener('submit', async (event)
       showToast('Welcome back.');
     }
     document.getElementById('account-dialog').close();
-    await loadAccount();
     if (signedIn) await openDashboard();
+    await loadAccount();
+    if (signedIn) await renderOverview();
   } catch (error) {
     errorElement.textContent = error.message || 'Authentication failed.';
   }
