@@ -127,6 +127,7 @@ document.getElementById('account-form').addEventListener('submit', async (event)
   const email = document.getElementById('account-email').value.trim();
   const password = document.getElementById('account-password').value;
   try {
+    let signedIn = false;
     if (authMode.value === 'register') {
       if (!accountAge.checked) {
         errorElement.textContent = 'Please confirm that you are 18 or older.';
@@ -139,12 +140,15 @@ document.getElementById('account-form').addEventListener('submit', async (event)
       if (error) throw error;
       showToast('Account created. Check your email to verify your address.');
     } else {
-      const {error}=await supabase.auth.signInWithPassword({email,password});
+      const {data,error}=await supabase.auth.signInWithPassword({email,password});
       if (error) throw error;
+      session = data.session;
+      signedIn = true;
       showToast('Welcome back.');
     }
     document.getElementById('account-dialog').close();
     await loadAccount();
+    if (signedIn) await openDashboard();
   } catch (error) {
     errorElement.textContent = error.message || 'Authentication failed.';
   }
