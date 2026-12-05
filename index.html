@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f7f3ff">
   <meta name="description" content="A private, welcoming space to express what you're feeling.">
   <title>YoursWellWisher — A space to be heard</title>
+  <script type="module" src="/src/app.js"></script>
   <style>
     :root {
       --ink: #29243a; --muted: #716b7e; --purple: #7661a8;
@@ -119,6 +120,44 @@
       box-shadow: var(--shadow); transition: transform .25s ease; z-index: 5;
     }
     .toast.show { transform: translate(-50%, 0); }
+    dialog {
+      width: min(620px, calc(100% - 24px)); max-height: calc(100vh - 24px);
+      border: 0; border-radius: 26px; padding: 0; color: var(--ink);
+      box-shadow: 0 30px 90px rgba(47,38,70,.28); background: var(--white);
+    }
+    dialog::backdrop { background: rgba(48,42,64,.38); backdrop-filter: blur(5px); }
+    .dialog-head { display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid var(--line); }
+    .dialog-head h2 { margin:0; font-size:20px; letter-spacing:-.4px; }
+    .icon-btn { width:38px; height:38px; border:0; border-radius:50%; background:#f4f1f7; color:var(--muted); font-size:20px; }
+    .dialog-body { padding:22px; }
+    .field { display:grid; gap:7px; margin-bottom:14px; }
+    .field label { font-size:13px; font-weight:760; }
+    .field input, .field textarea, .field select {
+      width:100%; border:1px solid var(--line); border-radius:13px; background:#fff;
+      color:var(--ink); padding:12px 13px; font:inherit; outline:none;
+    }
+    .field textarea { min-height:130px; resize:vertical; }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color:#a995cb; box-shadow:0 0 0 3px #eee8fa; }
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .chat { display:flex; flex-direction:column; gap:10px; height:330px; overflow:auto; background:var(--cream); border-radius:18px; padding:15px; margin-bottom:12px; }
+    .chat-message { max-width:82%; padding:10px 13px; border-radius:16px 16px 16px 5px; background:#ece6f6; font-size:14px; }
+    .chat-message.user { align-self:flex-end; border-radius:16px 16px 5px 16px; background:#f7e7dc; }
+    .chat-form { display:flex; gap:8px; }
+    .chat-form input { flex:1; min-width:0; border:1px solid var(--line); border-radius:999px; padding:12px 14px; font:inherit; }
+    .journal-toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .journal-list { display:grid; gap:10px; max-height:390px; overflow:auto; }
+    .journal-entry { border:1px solid var(--line); border-radius:16px; padding:14px; background:var(--cream); }
+    .journal-entry small { color:var(--muted); }
+    .journal-entry p { margin:7px 0 10px; white-space:pre-wrap; font-size:14px; }
+    .entry-actions { display:flex; gap:8px; }
+    .link-btn { border:0; background:transparent; color:var(--purple-dark); font-weight:750; padding:2px; font-size:12px; }
+    .empty-state { text-align:center; color:var(--muted); padding:30px 10px; }
+    .booking-slots { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 18px; }
+    .slot { border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px 6px; color:var(--ink); font-size:13px; }
+    .slot.selected { background:var(--lavender); border-color:#a995cb; color:var(--purple-dark); }
+    .safety-note { font-size:12px; color:var(--muted); background:#fff8ed; border:1px solid #f2dfc7; border-radius:13px; padding:11px; margin-top:13px; }
+    .booking-success { text-align:center; padding:15px 5px 5px; }
+    .booking-success .choice-icon { margin:0 auto 12px; background:#e8f0e8; }
     @media (max-width: 760px) {
       .shell { width: min(100% - 30px, 540px); }
       .nav-links { display: none; }
@@ -138,6 +177,8 @@
       .closing { padding: 45px 18px; }
       .footer-row { display: block; }
       .notice { margin-top: 12px; }
+      .form-row { grid-template-columns: 1fr; }
+      .booking-slots { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; } }
   </style>
@@ -154,8 +195,8 @@
         <a href="#promise">Your privacy</a>
       </nav>
       <div class="nav-actions">
-        <button class="btn btn-text" data-demo="Sign in">Log in</button>
-        <button class="btn btn-primary" data-demo="Create account">Get started <span aria-hidden="true">→</span></button>
+        <button class="btn btn-text" data-open="account">Log in</button>
+        <button class="btn btn-primary" data-open="account">Get started <span aria-hidden="true">→</span></button>
       </div>
     </div>
   </header>
@@ -198,19 +239,19 @@
             <div class="choice-icon" aria-hidden="true">✧</div>
             <h3>Talk with an AI companion</h3>
             <p>A private text-based space to sort through thoughts, reflect, and explore gentle wellbeing exercises.</p>
-            <a href="#" data-demo="AI companion">Explore AI support →</a>
+            <a href="#" data-open="companion">Explore AI support →</a>
           </article>
           <article class="choice">
             <div class="choice-icon" aria-hidden="true">☏</div>
             <h3>Speak with a human listener</h3>
             <p>Choose a time to connect with a trained listener through an audio-only session — no video.</p>
-            <a href="#" data-demo="Human listener booking">Explore audio support →</a>
+            <a href="#" data-open="booking">Explore audio support →</a>
           </article>
           <article class="choice">
             <div class="choice-icon" aria-hidden="true">✎</div>
             <h3>Write it out privately</h3>
             <p>Put your feelings into words in a personal journal. You decide what to keep or delete.</p>
-            <a href="#" data-demo="Private journal">Explore journaling →</a>
+            <a href="#" data-open="journal">Explore journaling →</a>
           </article>
         </div>
       </div>
@@ -252,30 +293,118 @@
       <div class="shell closing">
         <h2>Whenever you're ready, begin gently.</h2>
         <p>You don't need the perfect words. You can start exactly where you are.</p>
-        <button class="btn btn-primary" data-demo="Get started">Find your safe space <span aria-hidden="true">→</span></button>
+        <button class="btn btn-primary" data-open="support-picker">Find your safe space <span aria-hidden="true">→</span></button>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="shell footer-row">
-      <div><strong>YoursWellWisher</strong> · A space to be heard.</div>
+      <div><strong>YoursWellWisher</strong> · A space to be heard. <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
       <div class="notice">YoursWellWisher is being developed as an emotional-wellness and support platform. It is not a medical service, therapy, or emergency response service. If you may be in immediate danger, contact local emergency services or a trusted person.</div>
     </div>
   </footer>
-  <div class="toast" id="toast" role="status" aria-live="polite">This is a homepage preview. Account and support features will be added in later steps.</div>
-  <script>
-    const toast = document.getElementById('toast');
-    let toastTimer;
-    document.querySelectorAll('[data-demo]').forEach((el) => {
-      el.addEventListener('click', (event) => {
-        event.preventDefault();
-        toast.textContent = `${el.dataset.demo}: coming in a later build step. This preview does not collect or save personal information.`;
-        toast.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
-      });
-    });
-  </script>
+  <dialog id="account-dialog" aria-labelledby="account-title">
+    <div class="dialog-head"><h2 id="account-title">Create your private space</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+    <form class="dialog-body" id="account-form">
+      <div class="account-toggle" id="account-toggle">
+        <button type="button" class="active" data-auth-mode="login">Log in</button>
+        <button type="button" data-auth-mode="register">Create account</button>
+      </div>
+      <input type="hidden" id="auth-mode" value="login">
+      <div class="field" id="display-name-field" hidden><label for="display-name">Display name (optional)</label><input id="display-name" maxlength="30" placeholder="How would you like to be called?"></div>
+      <div class="field"><label for="account-email">Email</label><input id="account-email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+      <div class="field"><label for="account-password">Password</label><input id="account-password" type="password" minlength="8" autocomplete="current-password" required></div>
+      <label id="age-consent" hidden style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--muted);margin:2px 0 16px"><input id="account-age" type="checkbox"> <span>I am 18 or older and agree to the privacy policy and community rules.</span></label>
+      <div class="auth-error" id="auth-error"></div>
+      <button class="btn btn-primary" type="submit" id="auth-submit" style="width:100%">Log in</button>
+      <button class="link-btn" type="button" id="forgot-password" style="display:block;margin:10px auto 0">Forgot password?</button>
+    </form>
+  </dialog>
+
+  <dialog id="companion-dialog" aria-labelledby="companion-title">
+    <div class="dialog-head"><h2 id="companion-title">AI companion</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <div class="chat" id="chat-messages" aria-live="polite">
+        <div class="chat-message">Hi. I’m here to listen and help you notice what you might need. What has been on your mind?</div>
+      </div>
+      <form class="chat-form" id="chat-form"><input id="chat-input" autocomplete="off" placeholder="Write whatever feels manageable…" aria-label="Message"><button class="btn btn-primary" type="submit">Send</button></form>
+      <div class="safety-note">This companion offers general reflection, not therapy or emergency help. If you may be in immediate danger, contact local emergency services or a trusted person.</div>
+    </div>
+  </dialog>
+
+  <dialog id="journal-dialog" aria-labelledby="journal-title">
+    <div class="dialog-head"><h2 id="journal-title">Private journal</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <form id="journal-form">
+        <div class="field"><label for="journal-text">Today, I’m noticing…</label><textarea id="journal-text" maxlength="3000" required placeholder="You don't need polished words."></textarea></div>
+        <button class="btn btn-primary" type="submit" id="journal-save">Save entry</button>
+        <button class="btn btn-text" type="button" id="journal-cancel" hidden>Cancel edit</button>
+      </form>
+      <div class="journal-toolbar" style="margin-top:18px"><strong>Your entries</strong><span id="entry-count" class="notice"></span></div>
+      <div class="journal-list" id="journal-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="booking-dialog" aria-labelledby="booking-title">
+    <div class="dialog-head"><h2 id="booking-title">Request an audio session</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+    <div class="dialog-body" id="booking-body">
+      <form id="booking-form">
+        <div class="form-row">
+          <div class="field"><label for="booking-date">Preferred date</label><input id="booking-date" type="date" required></div>
+          <div class="field"><label for="booking-topic">What would help most?</label><select id="booking-topic"><option>Someone to listen</option><option>Stress or overwhelm</option><option>Loneliness</option><option>Work or study pressure</option><option>Not sure yet</option></select></div>
+        </div>
+        <label style="font-size:13px;font-weight:760">Choose a time</label>
+        <div class="booking-slots" id="booking-slots">
+          <button type="button" class="slot" data-time="6:00 PM">6:00 PM</button>
+          <button type="button" class="slot" data-time="7:30 PM">7:30 PM</button>
+          <button type="button" class="slot" data-time="9:00 PM">9:00 PM</button>
+        </div>
+        <input id="booking-time" type="hidden" required>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--muted)"><input type="checkbox" required> <span>I understand this is a listening session, not therapy or an emergency service.</span></label>
+        <button class="btn btn-primary" type="submit" style="width:100%;margin-top:16px">Request this session</button>
+        <div class="safety-note">This preview keeps your request on this device only. It does not contact or dispatch a real listener.</div>
+      </form>
+      <div class="booking-success" id="booking-success" hidden>
+        <div class="choice-icon">✓</div>
+        <h3 style="margin:0 0 7px">Your request is saved</h3>
+        <p id="booking-success-detail" style="color:var(--muted);margin:0 0 18px"></p>
+        <button class="btn btn-soft" type="button" id="booking-close-success">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="support-picker-dialog" aria-labelledby="picker-title">
+    <div class="dialog-head"><h2 id="picker-title">What feels comfortable today?</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <div class="choice-grid" style="grid-template-columns:1fr">
+        <button class="choice" type="button" data-open="companion" style="min-height:100px;text-align:left"><h3>✧ Talk with the AI companion</h3><p style="margin:0">Reflect in a private text conversation.</p></button>
+        <button class="choice" type="button" data-open="journal" style="min-height:100px;text-align:left"><h3>✎ Write in a private journal</h3><p style="margin:0">Save or remove your own entries.</p></button>
+        <button class="choice" type="button" data-open="booking" style="min-height:100px;text-align:left"><h3>☏ Request an audio session</h3><p style="margin:0">Choose a preferred day and time.</p></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dashboard-dialog" class="dashboard-dialog" aria-labelledby="dashboard-title">
+    <div class="dialog-head"><h2 id="dashboard-title">Your private dashboard</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
+    <div class="dashboard-layout">
+      <aside class="dashboard-sidebar">
+        <div class="dashboard-user"><div class="plan-chip" id="dashboard-plan">Trial</div><div class="anonymous-name" id="dashboard-name">Member</div></div>
+        <nav class="dash-nav" id="dash-nav">
+          <button type="button" class="active" data-panel="overview">Overview</button>
+          <button type="button" data-panel="community">Community</button>
+          <button type="button" data-panel="plans">Plans</button>
+          <button type="button" data-panel="guides">Guides</button>
+          <button type="button" data-panel="messages">Messages</button>
+          <button type="button" data-panel="privacy">Privacy</button>
+        </nav>
+      </aside>
+      <main class="dashboard-main" id="dashboard-main">
+        <div id="dashboard-content"><p>Loading your dashboard…</p></div>
+      </main>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
