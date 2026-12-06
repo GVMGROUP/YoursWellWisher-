@@ -273,8 +273,8 @@
           <article class="choice">
             <div class="choice-icon" aria-hidden="true">✧</div>
             <h3>Talk with an AI companion</h3>
-            <p>A private text-based space to sort through thoughts, reflect, and explore gentle wellbeing exercises.</p>
-            <a href="#" data-open="companion">Explore AI support →</a>
+            <p>Secure AI conversations are being prepared. No AI provider is connected yet.</p>
+            <button class="btn btn-soft" type="button" disabled>Not available yet</button>
           </article>
           <article class="choice">
             <div class="choice-icon" aria-hidden="true">☏</div>
@@ -359,17 +359,6 @@
     </div>
   </main>
 
-  <dialog id="companion-dialog" aria-labelledby="companion-title">
-    <div class="dialog-head"><h2 id="companion-title">AI companion</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
-    <div class="dialog-body">
-      <div class="chat" id="chat-messages" aria-live="polite">
-        <div class="chat-message">Hi. I’m here to listen and help you notice what you might need. What has been on your mind?</div>
-      </div>
-      <form class="chat-form" id="chat-form"><input id="chat-input" autocomplete="off" placeholder="Write whatever feels manageable…" aria-label="Message"><button class="btn btn-primary" type="submit">Send</button></form>
-      <div class="safety-note">This companion offers general reflection, not therapy or emergency help. If you may be in immediate danger, contact local emergency services or a trusted person.</div>
-    </div>
-  </dialog>
-
   <dialog id="journal-dialog" aria-labelledby="journal-title">
     <div class="dialog-head"><h2 id="journal-title">Private journal</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
     <div class="dialog-body">
@@ -400,7 +389,7 @@
         <input id="booking-time" type="hidden" required>
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--muted)"><input type="checkbox" required> <span>I understand this is a listening session, not therapy or an emergency service.</span></label>
         <button class="btn btn-primary" type="submit" style="width:100%;margin-top:16px">Request this session</button>
-        <div class="safety-note">This preview keeps your request on this device only. It does not contact or dispatch a real listener.</div>
+        <div class="safety-note">Submitting saves an unconfirmed request for an approved guide. It does not start a live audio call or guarantee a booking.</div>
       </form>
       <div class="booking-success" id="booking-success" hidden>
         <div class="choice-icon">✓</div>
@@ -415,7 +404,7 @@
     <div class="dialog-head"><h2 id="picker-title">What feels comfortable today?</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
     <div class="dialog-body">
       <div class="choice-grid" style="grid-template-columns:1fr">
-        <button class="choice" type="button" data-open="companion" style="min-height:100px;text-align:left"><h3>✧ Talk with the AI companion</h3><p style="margin:0">Reflect in a private text conversation.</p></button>
+        <div class="choice" aria-disabled="true" style="min-height:100px"><h3>✧ AI companion</h3><p style="margin:0">Secure AI support is not available yet.</p></div>
         <button class="choice" type="button" data-open="journal" style="min-height:100px;text-align:left"><h3>✎ Write in a private journal</h3><p style="margin:0">Save or remove your own entries.</p></button>
         <button class="choice" type="button" data-open="booking" style="min-height:100px;text-align:left"><h3>☏ Request an audio session</h3><p style="margin:0">Choose a preferred day and time.</p></button>
       </div>
@@ -426,17 +415,47 @@
     <div class="app-page-header">
       <a class="brand" href="#" data-home aria-label="YoursWellWisher home"><span class="brand-mark">♡</span><span>YoursWellWisher</span></a>
       <h2 id="dashboard-title">Your private space</h2>
-      <button class="btn btn-soft" type="button" data-home>Back to website</button>
+      <div class="dashboard-header-actions">
+        <div class="points-indicator" title="The rewards points system is not active yet">
+          <span aria-hidden="true">✦</span><span>Points not active yet</span>
+        </div>
+        <div class="profile-menu">
+          <button class="profile-trigger" id="profile-menu-toggle" type="button" aria-expanded="false" aria-controls="profile-menu-panel">
+            <span class="profile-avatar">
+              <img id="dashboard-avatar" alt="" hidden>
+              <span id="dashboard-avatar-fallback" aria-hidden="true">Y</span>
+            </span>
+            <span id="dashboard-header-name">Member</span><span aria-hidden="true">⌄</span>
+          </button>
+          <div class="profile-menu-panel" id="profile-menu-panel" hidden>
+            <button type="button" data-profile-action="profile">Profile &amp; settings</button>
+            <button type="button" data-profile-action="privacy">Privacy</button>
+            <hr>
+            <button type="button" data-profile-action="logout">Log out</button>
+            <button type="button" class="profile-menu-danger" data-profile-action="delete-account">Delete account</button>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="dashboard-layout">
       <aside class="dashboard-sidebar">
-        <div class="dashboard-user"><div class="plan-chip" id="dashboard-plan">Trial</div><div class="anonymous-name" id="dashboard-name">Member</div></div>
+        <div class="dashboard-user">
+          <span class="plan-chip" id="dashboard-plan">Trial</span>
+          <div class="sidebar-identity">
+            <span class="profile-avatar profile-avatar-small">
+              <img id="dashboard-sidebar-avatar" alt="" hidden>
+              <span id="dashboard-sidebar-avatar-fallback" aria-hidden="true">Y</span>
+            </span>
+            <div class="anonymous-name" id="dashboard-name">Member</div>
+          </div>
+        </div>
         <nav class="dash-nav" id="dash-nav">
           <button type="button" class="active" data-panel="overview">Overview</button>
           <button type="button" data-panel="community">Community</button>
           <button type="button" data-panel="plans">Plans</button>
           <button type="button" data-panel="guides">Guides</button>
           <button type="button" data-panel="messages">Messages</button>
+          <button type="button" data-panel="profile">Profile &amp; settings</button>
           <button type="button" data-panel="privacy">Privacy</button>
         </nav>
       </aside>

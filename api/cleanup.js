@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 export default async function handler(request,response) {
-  if (request.headers['x-vercel-cron'] !== '1' && process.env.CRON_SECRET && request.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || request.headers.authorization!==`Bearer ${process.env.CRON_SECRET}`) {
     return response.status(401).json({error:'Unauthorized'});
   }
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return response.status(503).json({error:'Retention service is not configured'});

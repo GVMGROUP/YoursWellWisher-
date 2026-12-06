@@ -96,7 +96,7 @@ function showToast(message) {
 
 function openDialog(name) {
   const ids = {
-    companion:'companion-dialog', journal:'journal-dialog',
+    journal:'journal-dialog',
     booking:'booking-dialog', 'support-picker':'support-picker-dialog'
   };
   if(name==='account'){
@@ -153,7 +153,7 @@ document.querySelectorAll('[data-open]').forEach((element) => {
       else openDialog('account');
       return;
     }
-    if (['support-picker','companion','journal','booking'].includes(name)) {
+    if (['support-picker','journal','booking'].includes(name)) {
       if (!await requireSupabase()) {
         openDialog('account');
         return;
@@ -248,19 +248,81 @@ async function loadAccount() {
   ]);
   profile = profileRow;
   subscription = subscriptionRow;
-  updateAccountNavigation();
+  await updateAccountNavigation();
   notifySubscriptionStatus();
 }
 
-function updateAccountNavigation() {
+async function updateAccountNavigation() {
   if (!profile) return;
   document.querySelectorAll('[data-account-nav][data-open="account"]').forEach((button) => {
     button.textContent = 'My space';
     button.dataset.open = 'dashboard';
   });
-  const name = document.getElementById('dashboard-name');
-  if (name) name.textContent = profile.anonymous_username;
+  const username = profile.anonymous_username || 'Member';
+  document.getElementById('dashboard-name').textContent = username;
+  document.getElementById('dashboard-header-name').textContent = username;
+  const initial = username.slice(0,1).toUpperCase();
+  ['dashboard-avatar-fallback','dashboard-sidebar-avatar-fallback'].forEach(id=>{
+    document.getElementById(id).textContent = initial;
+  });
+  const images = [document.getElementById('dashboard-avatar'),document.getElementById('dashboard-sidebar-avatar')];
+  if (!profile.avatar_url) {
+    images.forEach(image=>{image.hidden=true;image.removeAttribute('src');});
+    document.getElementById('dashboard-avatar-fallback').hidden = false;
+    document.getElementById('dashboard-sidebar-avatar-fallback').hidden = false;
+    return;
+  }
+  const {data,error}=await supabase.storage.from('profile-avatars').createSignedUrl(profile.avatar_url,3600);
+  if(error){
+    images.forEach(image=>{image.hidden=true;image.removeAttribute('src');});
+    document.getElementById('dashboard-avatar-fallback').hidden = false;
+    document.getElementById('dashboard-sidebar-avatar-fallback').hidden = false;
+    showToast(`Profile photo could not be loaded: ${error.message}`);
+    return;
+  }
+  images.forEach(image=>{
+    image.src=data.signedUrl;
+    image.hidden=false;
+    image.onerror=()=>{
+      image.hidden=true;
+      image.removeAttribute('src');
+      document.getElementById(image.id==='dashboard-avatar'?'dashboard-avatar-fallback':'dashboard-sidebar-avatar-fallback').hidden=false;
+    };
+  });
+  document.getElementById('dashboard-avatar-fallback').hidden = true;
+  document.getElementById('dashboard-sidebar-avatar-fallback').hidden = true;
 }
+
+const profileMenuToggle=document.getElementById('profile-menu-toggle');
+const profileMenuPanel=document.getElementById('profile-menu-panel');
+function closeProfileMenu(){
+  profileMenuPanel.hidden=true;
+  profileMenuToggle.setAttribute('aria-expanded','false');
+}
+profileMenuToggle.addEventListener('click',()=>{
+  const open=profileMenuPanel.hidden;
+  profileMenuPanel.hidden=!open;
+  profileMenuToggle.setAttribute('aria-expanded',String(open));
+});
+document.addEventListener('click',event=>{
+  if(!event.target.closest('.profile-menu'))closeProfileMenu();
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape')closeProfileMenu();
+});
+profileMenuPanel.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-profile-action]');
+  if(!button)return;
+  closeProfileMenu();
+  const action=button.dataset.profileAction;
+  if(action==='profile'||action==='privacy'){
+    document.querySelector(`[data-panel="${action}"]`).click();
+  }else if(action==='logout'){
+    await logOutAccount();
+  }else if(action==='delete-account'){
+    await deleteAccount();
+  }
+});
 
 function notifySubscriptionStatus() {
   if (!subscription?.current_period_end) return;
@@ -422,6 +484,7 @@ document.getElementById('dash-nav').addEventListener('click', async (event) => {
   if (panel==='plans') await renderPlans();
   if (panel==='guides') await renderGuides();
   if (panel==='messages') await renderMessages();
+  if (panel==='profile') await renderProfileSettings();
   if (panel==='privacy') await renderPrivacy();
 });
 
@@ -436,13 +499,33 @@ async function renderOverview() {
     .limit(10);
   document.getElementById('dashboard-plan').textContent=planLabel;
   content.innerHTML=`
-    <h3>Welcome, ${escapeHtml(profile?.anonymous_username || 'Member')}</h3>
-    <div class="status-card"><strong>${planLabel}</strong>${trialEnd?`Free trial ends ${trialEnd}.`:'Manage or renew your subscription from Plans.'}</div>
+    <div class="overview-welcome">
+      <div><span class="tiny-label">YOUR PRIVATE SPACE</span><h3>Welcome, ${escapeHtml(profile?.anonymous_username || 'Member')}</h3><p>Choose the kind of support that feels right for you today.</p></div>
+      <span class="plan-chip">${escapeHtml(planLabel)}${trialEnd?` · ends ${escapeHtml(trialEnd)}`:''}</span>
+    </div>
+    <h3 class="overview-section-title">Your next step</h3>
+    <div class="dashboard-actions">
+      <article class="dashboard-action"><span aria-hidden="true">♡</span><h4>Share your feelings</h4><p>Post anonymously and connect through supportive community replies.</p><button class="btn btn-primary" type="button" data-overview-panel="community">Open community</button></article>
+      <article class="dashboard-action"><span aria-hidden="true">✎</span><h4>Private journal</h4><p>Write for yourself. Journal entries are not shown in the community.</p><button class="btn btn-soft" type="button" data-overview-journal>Open journal</button></article>
+      <article class="dashboard-action"><span aria-hidden="true">✧</span><h4>Find a mentor</h4><p>Browse verified guides when your plan includes guidance access.</p><button class="btn btn-soft" type="button" data-overview-panel="guides">View guides</button></article>
+      <article class="dashboard-action"><span aria-hidden="true">☏</span><h4>Request a listening session</h4><p>Send an unconfirmed request to an approved guide. Live calling is not available yet.</p><button class="btn btn-soft" type="button" data-overview-booking>View request options</button></article>
+      <article class="dashboard-action"><span aria-hidden="true">◇</span><h4>Manage your plan</h4><p>See available subscriptions and your current trial or plan status.</p><button class="btn btn-soft" type="button" data-overview-panel="plans">View plans</button></article>
+    </div>
+    <div class="status-card"><strong>AI conversations are not available yet</strong>No AI service is connected. We will not present scripted replies as AI support.</div>
+    <div class="status-card"><strong>Stranger connections are not available yet</strong>Matching and private stranger chat are not live, so no connection request can be sent.</div>
     <div class="status-card"><strong>Privacy reminder</strong>Messages are retained for no more than six months. You can delete your account at any time.</div>
     <div class="status-card"><strong>Support notice</strong>Motivational guidance is not psychotherapy, psychiatric care, or emergency support.</div>
     ${notificationError?`<div class="status-card"><strong>Notifications unavailable</strong>${escapeHtml(notificationError.message)}</div>`:''}
     ${notifications?.length?`<div class="notification-list" aria-label="Recent notifications"><h3>Notifications</h3>${notifications.map(item=>`<div class="status-card"><strong>${escapeHtml(item.title)}</strong>${escapeHtml(item.body||'')}<small>${new Date(item.created_at).toLocaleString()}</small></div>`).join('')}</div>`:''}
   `;
+  content.querySelectorAll('[data-overview-panel]').forEach(button=>button.addEventListener('click',()=>{
+    document.querySelector(`[data-panel="${button.dataset.overviewPanel}"]`)?.click();
+  }));
+  content.querySelector('[data-overview-journal]').addEventListener('click',async()=>{
+    openDialog('journal');
+    await renderJournal();
+  });
+  content.querySelector('[data-overview-booking]').addEventListener('click',()=>openDialog('booking'));
 }
 
 async function renderCommunity() {
@@ -477,30 +560,28 @@ async function renderCommunity() {
 
 async function loadCommunityFeed() {
   const feed=document.getElementById('community-feed');
-  const {data,error}=await supabase.from('posts').select('*').eq('visibility','community').eq('moderation_status','approved').order('created_at',{ascending:false}).limit(30);
+  const {data,error}=await supabase.rpc('get_community_feed',{p_limit:30});
   if(error){feed.innerHTML=`<p>${escapeHtml(error.message)}</p>`;return;}
   if(!data?.length){feed.innerHTML='<div class="empty-state">No community posts yet. A gentle first share would be welcome.</div>';return;}
-  const authorIds=[...new Set(data.map(post=>post.author_id))];
-  const {data:authors,error:authorsError}=await supabase.from('public_profiles').select('id,anonymous_username').in('id',authorIds);
-  if(authorsError){feed.innerHTML=`<p>${escapeHtml(authorsError.message)}</p>`;return;}
-  const authorNames=new Map((authors||[]).map(author=>[author.id,author.anonymous_username]));
   feed.innerHTML=data.map(post=>`
-    <article class="feed-post" data-post-id="${post.id}">
-      <div class="post-meta"><strong>${escapeHtml(authorNames.get(post.author_id)||'Anonymous member')}</strong><span>${new Date(post.created_at).toLocaleString()}</span></div>
+    <article class="feed-post" data-post-id="${post.post_id}">
+      <div class="post-meta"><strong>${escapeHtml(post.author_username||'Anonymous member')}</strong><span>${new Date(post.created_at).toLocaleString()}</span></div>
       <div class="post-body">${escapeHtml(post.body)}</div>
       <div class="post-actions">
         <button type="button" data-reaction="care">♡ Care</button>
-        <button type="button" data-report="${post.id}">Report</button>
-        ${post.author_id===session.user.id?'<button type="button" data-delete-post="'+post.id+'">Delete</button>':''}
+        <button type="button" data-report="${post.post_id}">Report</button>
+        ${post.is_mine?'':`<button type="button" data-block-user="${escapeHtml(post.author_username)}">Block member</button>`}
+        ${post.is_mine?'<button type="button" data-delete-post="'+post.post_id+'">Delete</button>':''}
       </div>
-      <div class="comment-list" id="comments-${post.id}"></div>
-      ${post.allow_comments?`<form class="chat-form comment-form" data-post="${post.id}"><input name="comment" maxlength="1000" placeholder="Write a supportive response…" required><button class="btn btn-primary" type="submit">Reply</button></form>`:''}
+      <div class="comment-list" id="comments-${post.post_id}"></div>
+      ${post.allow_comments?`<form class="chat-form comment-form" data-post="${post.post_id}"><input name="comment" maxlength="1000" placeholder="Write a supportive response…" required><button class="btn btn-primary" type="submit">Reply</button></form>`:''}
     </article>
   `).join('');
 
   feed.querySelectorAll('[data-delete-post]').forEach(button=>button.addEventListener('click',async()=>{
     if(!confirm('Delete this post?'))return;
-    await supabase.from('posts').delete().eq('id',button.dataset.deletePost);
+    const {error}=await supabase.from('posts').delete().eq('id',button.dataset.deletePost);
+    if(error){showToast(error.message);return;}
     await renderCommunity();
   }));
   feed.querySelectorAll('[data-reaction]').forEach(button=>button.addEventListener('click',async()=>{
@@ -511,8 +592,16 @@ async function loadCommunityFeed() {
   feed.querySelectorAll('[data-report]').forEach(button=>button.addEventListener('click',async()=>{
     const reason=prompt('Why are you reporting this post?');
     if(!reason)return;
-    await supabase.from('reports').insert({reporter_id:session.user.id,target_type:'post',target_id:button.dataset.report,reason});
-    showToast('Report submitted for moderation.');
+    const {error}=await supabase.from('reports').insert({reporter_id:session.user.id,target_type:'post',target_id:button.dataset.report,reason});
+    showToast(error?error.message:'Report submitted for moderation.');
+  }));
+  feed.querySelectorAll('[data-block-user]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!confirm(`Block ${button.dataset.blockUser}? Their community posts and comments will be hidden from you, and yours from them.`))return;
+    const {data,error}=await supabase.rpc('block_community_user',{p_anonymous_username:button.dataset.blockUser});
+    if(error){showToast(error.message);return;}
+    if(!data){showToast('That member could not be blocked.');return;}
+    showToast('Member blocked.');
+    await loadCommunityFeed();
   }));
   feed.querySelectorAll('.comment-form').forEach(form=>form.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -521,19 +610,28 @@ async function loadCommunityFeed() {
     if(error)showToast(error.message);else{input.value='';await loadCommunityFeed();}
   }));
 
-  for(const post of data){
-    const list=document.getElementById(`comments-${post.id}`);
-    if(!list)continue;
-    const {data:comments,error:commentsError}=await supabase.from('comments').select('*').eq('post_id',post.id).eq('moderation_status','approved').order('created_at');
-    if(commentsError){list.innerHTML=`<p>${escapeHtml(commentsError.message)}</p>`;continue;}
-    const commentAuthorIds=[...new Set((comments||[]).map(comment=>comment.author_id))];
-    const {data:commentAuthors,error:commentAuthorsError}=commentAuthorIds.length
-      ? await supabase.from('public_profiles').select('id,anonymous_username').in('id',commentAuthorIds)
-      : {data:[],error:null};
-    if(commentAuthorsError){list.innerHTML=`<p>${escapeHtml(commentAuthorsError.message)}</p>`;continue;}
-    const commentAuthorNames=new Map((commentAuthors||[]).map(author=>[author.id,author.anonymous_username]));
-    list.innerHTML=(comments||[]).map(comment=>`<div class="comment-row"><small>${escapeHtml(commentAuthorNames.get(comment.author_id)||'Anonymous')}</small><p>${escapeHtml(comment.body)}</p></div>`).join('');
+  const {data:comments,error:commentsError}=await supabase.rpc('get_community_comments',{
+    p_post_ids:data.map(post=>post.post_id)
+  });
+  if(commentsError){showToast(commentsError.message);return;}
+  for(const comment of comments||[]){
+    const list=document.getElementById(`comments-${comment.post_id}`);
+    if(list)list.insertAdjacentHTML('beforeend',`<div class="comment-row"><small>${escapeHtml(comment.author_username||'Anonymous')}</small><p>${escapeHtml(comment.body)}</p>${comment.is_mine?`<button class="link-btn" type="button" data-delete-comment="${comment.comment_id}">Delete</button>`:`<button class="link-btn" type="button" data-block-user="${escapeHtml(comment.author_username)}">Block member</button>`}</div>`);
   }
+  feed.querySelectorAll('.comment-row [data-block-user]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!confirm(`Block ${button.dataset.blockUser}? Their community posts and comments will be hidden from you, and yours from them.`))return;
+    const {data,error}=await supabase.rpc('block_community_user',{p_anonymous_username:button.dataset.blockUser});
+    if(error){showToast(error.message);return;}
+    if(!data){showToast('That member could not be blocked.');return;}
+    showToast('Member blocked.');
+    await loadCommunityFeed();
+  }));
+  feed.querySelectorAll('[data-delete-comment]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!confirm('Delete this comment?'))return;
+    const {error}=await supabase.from('comments').delete().eq('id',button.dataset.deleteComment);
+    if(error){showToast(error.message);return;}
+    await loadCommunityFeed();
+  }));
 }
 
 async function renderPlans() {
@@ -645,22 +743,27 @@ async function renderPrivacy(){
     <h3>Privacy and account</h3>
     <div class="status-card"><strong>Anonymous identity</strong>${escapeHtml(profile?.anonymous_username||'Member')} — your email is never displayed to users or guides.</div>
     <div class="status-card"><strong>Retention</strong>Chat messages expire after six months. Account deletion removes profile-owned data and deactivates authentication.</div>
-    <button class="btn btn-soft" id="logout-button">Log out</button>
-    <button class="btn danger-btn" id="delete-account-button" style="margin-left:8px">Delete account</button>
+    <h4>Blocked community members</h4>
+    <div id="blocked-users"><p>Loading blocked members…</p></div>
   `;
-  document.getElementById('logout-button').addEventListener('click',async()=>{
-    await supabase.auth.signOut();
-    navigateToPage('home');
-    showToast('You have been logged out.');
-  });
-  document.getElementById('delete-account-button').addEventListener('click',async()=>{
-    if(!confirm('Permanently delete your account and associated data?'))return;
-    const {data:{session:currentSession}}=await supabase.auth.getSession();
-    const response=await fetch('/api/account-delete',{method:'POST',headers:{authorization:`Bearer ${currentSession.access_token}`}});
-    if(!response.ok){showToast('Account deletion could not be completed.');return;}
-    navigateToPage('home');
-    showToast('Account deleted.');
-  });
+  const {data:blockedUsers,error:blocksError}=await supabase.rpc('get_blocked_community_users');
+  const blockedList=document.getElementById('blocked-users');
+  if(blocksError){
+    blockedList.innerHTML=`<div class="empty-state">${escapeHtml(blocksError.message)}</div>`;
+  }else if(!blockedUsers?.length){
+    blockedList.innerHTML='<div class="empty-state">You have not blocked anyone.</div>';
+  }else{
+    blockedList.innerHTML=blockedUsers.map(user=>`
+      <div class="status-card blocked-user"><strong>${escapeHtml(user.anonymous_username)}</strong><small>Blocked ${new Date(user.blocked_at).toLocaleDateString()}</small><button class="link-btn" type="button" data-unblock-user="${escapeHtml(user.anonymous_username)}">Unblock</button></div>
+    `).join('');
+    blockedList.querySelectorAll('[data-unblock-user]').forEach(button=>button.addEventListener('click',async()=>{
+      const {data,error}=await supabase.rpc('unblock_community_user',{p_anonymous_username:button.dataset.unblockUser});
+      if(error){showToast(error.message);return;}
+      if(!data){showToast('Member is not currently blocked.');return;}
+      showToast('Member unblocked.');
+      await renderPrivacy();
+    }));
+  }
   if(profile?.role==='admin'){
     const button=document.createElement('button');
     button.className='btn btn-soft';
@@ -668,6 +771,140 @@ async function renderPrivacy(){
     button.style.marginLeft='8px';
     button.addEventListener('click',renderAdmin);
     content.appendChild(button);
+  }
+}
+
+async function renderProfileSettings(){
+  const content=document.getElementById('dashboard-content');
+  const avatarMarkup=profile?.avatar_url
+    ? `<img id="profile-editor-image" alt="Your profile photo" src="">`
+    : `<span id="profile-editor-fallback" aria-hidden="true">${escapeHtml((profile?.anonymous_username||'Y').slice(0,1).toUpperCase())}</span>`;
+  content.innerHTML=`
+    <h3>Profile &amp; settings</h3>
+    <p class="profile-editor-note">Your public identity remains anonymous. Your email and these profile settings are not shown to community members.</p>
+    <form id="profile-settings-form">
+      <div class="profile-editor">
+        <div class="profile-editor-avatar">
+          <span class="profile-avatar">${avatarMarkup}</span>
+          <label class="btn btn-soft" for="profile-avatar-file">Upload photo</label>
+          <input id="profile-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        </div>
+        <div class="profile-editor-fields">
+          <label>Anonymous username<input value="${escapeHtml(profile?.anonymous_username||'Member')}" disabled></label>
+          <label>Display name<input name="display_name" maxlength="50" value="${escapeHtml(profile?.display_name||'')}" placeholder="Optional; private to your account"></label>
+          <label>About you<textarea name="bio" maxlength="300" placeholder="Optional note, visible only in your account settings">${escapeHtml(profile?.bio||'')}</textarea></label>
+          <p class="profile-editor-note">Profile photos are stored in a private bucket and are not included in public community posts.</p>
+          <button class="btn btn-primary" type="submit">Save settings</button>
+        </div>
+      </div>
+    </form>
+  `;
+  if(profile?.avatar_url){
+    const {data,error}=await supabase.storage.from('profile-avatars').createSignedUrl(profile.avatar_url,3600);
+    if(error){
+      showToast(`Profile photo could not be loaded: ${error.message}`);
+    }else{
+      const image=document.getElementById('profile-editor-image');
+      image.src=data.signedUrl;
+      image.onerror=()=>image.remove();
+    }
+  }
+  const avatarInput=document.getElementById('profile-avatar-file');
+  avatarInput.addEventListener('change',async()=>{
+    const file=avatarInput.files?.[0];
+    if(file)await uploadProfileAvatar(file);
+    avatarInput.value='';
+  });
+  document.getElementById('profile-settings-form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const form=new FormData(event.currentTarget);
+    const displayName=String(form.get('display_name')||'').trim();
+    const bio=String(form.get('bio')||'').trim();
+    const {data,error}=await supabase.from('profiles')
+      .update({display_name:displayName||null,bio:bio||null})
+      .eq('id',session.user.id)
+      .select('*')
+      .single();
+    if(error){showToast(`Settings could not be saved: ${error.message}`);return;}
+    profile=data;
+    await updateAccountNavigation();
+    showToast('Profile settings saved.');
+  });
+}
+
+async function uploadProfileAvatar(file){
+  const allowedTypes={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+  if(!allowedTypes[file.type]){
+    showToast('Choose a JPG, PNG, or WebP image.');
+    return;
+  }
+  if(file.size>5*1024*1024){
+    showToast('Choose an image smaller than 5 MB.');
+    return;
+  }
+  const oldPath=profile?.avatar_url;
+  const path=`${session.user.id}/${crypto.randomUUID()}.${allowedTypes[file.type]}`;
+  const bucket=supabase.storage.from('profile-avatars');
+  const {error:uploadError}=await bucket.upload(path,file,{
+    cacheControl:'3600',
+    contentType:file.type,
+    upsert:false
+  });
+  if(uploadError){
+    showToast(`Photo upload failed: ${uploadError.message}`);
+    return;
+  }
+  const {data,error:profileError}=await supabase.from('profiles')
+    .update({avatar_url:path})
+    .eq('id',session.user.id)
+    .select('*')
+    .single();
+  if(profileError){
+    const {error:cleanupError}=await bucket.remove([path]);
+    showToast(cleanupError
+      ? `Photo could not be saved and temporary file cleanup failed: ${profileError.message}; ${cleanupError.message}`
+      : `Photo could not be saved: ${profileError.message}`);
+    return;
+  }
+  profile=data;
+  await updateAccountNavigation();
+  if(oldPath&&oldPath!==path){
+    const {error:removeError}=await bucket.remove([oldPath]);
+    if(removeError){
+      showToast(`Photo updated, but the previous file could not be removed: ${removeError.message}`);
+      await renderProfileSettings();
+      return;
+    }
+  }
+  await renderProfileSettings();
+  showToast('Profile photo updated.');
+}
+
+async function logOutAccount(){
+  const {error}=await supabase.auth.signOut();
+  if(error){showToast(`Could not log out: ${error.message}`);return;}
+  navigateToPage('home');
+  showToast('You have been logged out.');
+}
+
+async function deleteAccount(){
+  if(!confirm('Permanently delete your account and associated data?'))return;
+  try{
+    const {data:{session:currentSession},error:sessionError}=await supabase.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!currentSession)throw new Error('Your session expired. Log in again before deleting your account.');
+    const response=await fetch('/api/account-delete',{method:'POST',headers:{authorization:`Bearer ${currentSession.access_token}`}});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Account deletion could not be completed.');
+    navigateToPage('home');
+    const {error:signOutError}=await supabase.auth.signOut({scope:'local'});
+    if(signOutError){
+      showToast('Account deleted. Please close this tab because the local session could not be cleared.');
+      return;
+    }
+    showToast('Account deleted.');
+  }catch(error){
+    showToast(error.message||'Account deletion could not be completed.');
   }
 }
 
@@ -710,48 +947,21 @@ if(journalForm){
 async function renderJournal(){
   const list=document.getElementById('journal-list');
   if(!session||!list)return;
-  const {data,error}=await supabase.from('posts').select('*').eq('visibility','private').eq('author_id',session.user.id).order('created_at',{ascending:false});
+  const {data,error}=await supabase.rpc('get_private_journal');
   if(error){list.innerHTML=`<div class="empty-state">${escapeHtml(error.message)}</div>`;return;}
   document.getElementById('entry-count').textContent=`${data?.length||0} ${(data?.length||0)===1?'entry':'entries'}`;
   list.innerHTML=(data||[]).length?(data||[]).map(entry=>`
     <article class="journal-entry"><small>${new Date(entry.created_at).toLocaleString()}</small><p>${escapeHtml(entry.body)}</p>
-    <button class="link-btn" data-delete-journal="${entry.id}">Delete</button></article>
+    <button class="link-btn" data-delete-journal="${entry.post_id}">Delete</button></article>
   `).join(''):'<div class="empty-state">No entries yet. Write only what feels okay to write.</div>';
   list.querySelectorAll('[data-delete-journal]').forEach(button=>button.addEventListener('click',async()=>{
     if(!confirm('Delete this private entry?'))return;
-    await supabase.from('posts').delete().eq('id',button.dataset.deleteJournal);
+    const {error:deleteError}=await supabase.from('posts').delete().eq('id',button.dataset.deleteJournal);
+    if(deleteError){showToast(deleteError.message);return;}
     await renderJournal();
   }));
 }
 document.querySelectorAll('[data-open="journal"]').forEach(button=>button.addEventListener('click',()=>{if(session)setTimeout(renderJournal,100)}));
-
-const chatForm=document.getElementById('chat-form');
-if(chatForm){
-  chatForm.addEventListener('submit',async(event)=>{
-    event.preventDefault();
-    if(!await requireAuth()){
-      pendingDialog='companion';
-      return;
-    }
-    const input=document.getElementById('chat-input');
-    const message=input.value.trim();
-    if(!message)return;
-    const chat=document.getElementById('chat-messages');
-    chat.insertAdjacentHTML('beforeend',`<div class="chat-message user">${escapeHtml(message)}</div>`);
-    input.value='';
-    const lower=message.toLowerCase();
-    let reply='We can stay with this for a moment. What part feels most important to you right now?';
-    if(/suicid|kill myself|end my life|hurt myself|self-harm/.test(lower)){
-      reply='I am sorry you are carrying this. If you may hurt yourself or are in immediate danger, contact local emergency services or a trusted person now. A crisis line or emergency responder can stay with you.';
-    }else if(/anxious|panic|worried|stress/.test(lower)){
-      reply='That sounds intense. Try a slow breath in for four counts and out for six. What is one small, safe thing within reach right now?';
-    }
-    window.setTimeout(()=>{
-      chat.insertAdjacentHTML('beforeend',`<div class="chat-message">${escapeHtml(reply)}</div>`);
-      chat.scrollTop=chat.scrollHeight;
-    },300);
-  });
-}
 
 const bookingForm=document.getElementById('booking-form');
 if(bookingForm){

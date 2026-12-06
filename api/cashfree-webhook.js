@@ -54,7 +54,17 @@ export default async function handler(request,response) {
     const {error:insertError} = await supabase.from('cashfree_webhook_events').insert({
       provider_event_id:payload?.event_id || orderId || null,
       payload_hash:payloadHash,
-      payload
+      payload:{
+        type:payload?.type || null,
+        event_time:payload?.event_time || null,
+        order_id:orderId || null,
+        order_amount:payload?.data?.order?.order_amount || null,
+        order_currency:payload?.data?.order?.order_currency || null,
+        payment_id:paymentId,
+        payment_status:payload?.data?.payment?.payment_status || null,
+        payment_amount:payload?.data?.payment?.payment_amount || null,
+        payment_currency:payload?.data?.payment?.payment_currency || null
+      }
     });
     if (insertError && insertError.code !== '23505') return response.status(500).json({error:'Could not record webhook event'});
   }
