@@ -16,6 +16,9 @@ let pendingDialog = null;
 let pendingPlan = null;
 let lastSubscriptionNotice = null;
 let paymentReturnOrder = null;
+let aiChatHistory = [];
+let aiProviderConsent = false;
+let aiChatOwnerUserId = null;
 
 function pageFromLocation() {
   if(location.hash==='#/app')return 'dashboard';
@@ -33,7 +36,27 @@ function renderPage(page) {
   document.getElementById('dashboard-page').hidden=page!=='dashboard';
   document.body.dataset.page=page;
   if(changed)window.scrollTo(0,0);
+  updateBackToTopVisibility();
 }
+
+const backToTopButton=document.getElementById('back-to-top');
+const dashboardScroller=document.getElementById('dashboard-main');
+function updateBackToTopVisibility(){
+  const dashboardVisible=!document.getElementById('dashboard-page').hidden;
+  backToTopButton.hidden=dashboardVisible
+    ? dashboardScroller.scrollTop<160
+    : window.scrollY<160;
+}
+window.addEventListener('scroll',updateBackToTopVisibility,{passive:true});
+dashboardScroller.addEventListener('scroll',updateBackToTopVisibility,{passive:true});
+backToTopButton.addEventListener('click',()=>{
+  const behavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
+  if(!document.getElementById('dashboard-page').hidden){
+    dashboardScroller.scrollTo({top:0,behavior});
+  }else{
+    window.scrollTo({top:0,behavior});
+  }
+});
 
 function navigateToPage(page,replace=false) {
   document.querySelectorAll('dialog[open]').forEach((dialog)=>dialog.close());
@@ -172,6 +195,9 @@ document.querySelectorAll('[data-open]').forEach((element) => {
     if (name === 'journal') await renderJournal();
   });
 });
+document.querySelectorAll('[data-ai-companion]').forEach(button=>{
+  button.addEventListener('click',openAICompanion);
+});
 document.querySelectorAll('[data-plan-buy]').forEach((button) => {
   button.addEventListener('click', async () => {
     const plan = button.dataset.planBuy;
@@ -233,6 +259,12 @@ async function loadAccount() {
   if (!supabase) return;
   const {data:{session:currentSession}} = await supabase.auth.getSession();
   session = currentSession;
+  const userId=currentSession?.user?.id||null;
+  if(aiChatOwnerUserId!==userId){
+    aiChatHistory=[];
+    aiProviderConsent=false;
+    aiChatOwnerUserId=userId;
+  }
   if (!session) {
     profile = null;
     subscription = null;
@@ -480,6 +512,7 @@ document.getElementById('dash-nav').addEventListener('click', async (event) => {
   button.classList.add('active');
   const panel=button.dataset.panel;
   if (panel==='overview') await renderOverview();
+  if (panel==='ai') await renderAIChat();
   if (panel==='community') await renderCommunity();
   if (panel==='plans') await renderPlans();
   if (panel==='guides') await renderGuides();
@@ -506,12 +539,13 @@ async function renderOverview() {
     <h3 class="overview-section-title">Your next step</h3>
     <div class="dashboard-actions">
       <article class="dashboard-action"><span aria-hidden="true">♡</span><h4>Share your feelings</h4><p>Post anonymously and connect through supportive community replies.</p><button class="btn btn-primary" type="button" data-overview-panel="community">Open community</button></article>
+      <article class="dashboard-action"><span aria-hidden="true">✧</span><h4>AI wellbeing companion</h4><p>Talk through everyday feelings and get thoughtful reflection and coping ideas.</p><button class="btn btn-primary" type="button" data-overview-panel="ai">Start a conversation</button></article>
       <article class="dashboard-action"><span aria-hidden="true">✎</span><h4>Private journal</h4><p>Write for yourself. Journal entries are not shown in the community.</p><button class="btn btn-soft" type="button" data-overview-journal>Open journal</button></article>
       <article class="dashboard-action"><span aria-hidden="true">✧</span><h4>Find a mentor</h4><p>Browse verified guides when your plan includes guidance access.</p><button class="btn btn-soft" type="button" data-overview-panel="guides">View guides</button></article>
       <article class="dashboard-action"><span aria-hidden="true">☏</span><h4>Request a listening session</h4><p>Send an unconfirmed request to an approved guide. Live calling is not available yet.</p><button class="btn btn-soft" type="button" data-overview-booking>View request options</button></article>
       <article class="dashboard-action"><span aria-hidden="true">◇</span><h4>Manage your plan</h4><p>See available subscriptions and your current trial or plan status.</p><button class="btn btn-soft" type="button" data-overview-panel="plans">View plans</button></article>
     </div>
-    <div class="status-card"><strong>AI conversations are not available yet</strong>No AI service is connected. We will not present scripted replies as AI support.</div>
+    <div class="status-card"><strong>AI wellbeing companion</strong>AI suggestions are for everyday wellbeing, not diagnosis, therapy, or emergency support.</div>
     <div class="status-card"><strong>Stranger connections are not available yet</strong>Matching and private stranger chat are not live, so no connection request can be sent.</div>
     <div class="status-card"><strong>Privacy reminder</strong>Messages are retained for no more than six months. You can delete your account at any time.</div>
     <div class="status-card"><strong>Support notice</strong>Motivational guidance is not psychotherapy, psychiatric care, or emergency support.</div>
@@ -526,6 +560,111 @@ async function renderOverview() {
     await renderJournal();
   });
   content.querySelector('[data-overview-booking]').addEventListener('click',()=>openDialog('booking'));
+}
+
+async function openAICompanion(){
+  if(!await requireAuth())return;
+  await openDashboard();
+  document.querySelector('[data-panel="ai"]')?.click();
+}
+
+function appendAIChatMessage(transcript,role,text,options={}){
+  const message=document.createElement('div');
+  message.className=`ai-chat-message${role==='user'?' user':''}${options.crisis?' crisis':''}${options.error?' error':''}`;
+  message.setAttribute('role','listitem');
+  message.textContent=text;
+  transcript.appendChild(message);
+  transcript.scrollTop=transcript.scrollHeight;
+}
+
+async function renderAIChat(){
+  const content=document.getElementById('dashboard-content');
+  content.innerHTML=`
+    <h3>AI wellbeing companion</h3>
+    <p class="profile-editor-note">A supportive AI for reflection and everyday coping ideas. It is not a therapist, doctor, or emergency service.</p>
+    <div class="ai-chat">
+      <div class="ai-chat-transcript" id="ai-chat-transcript" role="list" aria-live="polite" aria-label="AI conversation"></div>
+      <div class="ai-chat-disclosure">
+        Your messages are sent to Cloudflare Workers AI to generate replies. Cloudflare says standard inference prompts and replies are not retained after processing or used to train models. The free daily allowance is shared across this application and may run out. Avoid names, contact details, and information you would not want processed by a provider.
+        <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener noreferrer">Read Cloudflare's data-use details</a>.
+        <label class="ai-chat-consent"><input id="ai-provider-consent" type="checkbox"> I understand that my messages are processed by Cloudflare and want to continue.</label>
+      </div>
+      <form class="ai-chat-composer" id="ai-chat-form">
+        <textarea id="ai-chat-input" maxlength="1500" placeholder="What would you like to talk through?" aria-label="Message the AI wellbeing companion" required></textarea>
+        <button class="btn btn-primary" id="ai-chat-send" type="submit">Send</button>
+      </form>
+      <div class="profile-editor-note">Up to 20 messages per account each UTC day. AI is not a substitute for professional care. If you may be in immediate danger, contact local emergency services or a trusted person now.</div>
+      <button class="link-btn" id="ai-chat-new" type="button">Start a new chat</button>
+    </div>
+  `;
+  const transcript=document.getElementById('ai-chat-transcript');
+  if(aiChatHistory.length){
+    aiChatHistory.forEach(item=>appendAIChatMessage(transcript,item.role,item.content));
+  }else{
+    const emptyState=document.createElement('p');
+    emptyState.className='empty-state';
+    emptyState.textContent='Start with anything on your mind. Share only what feels comfortable.';
+    transcript.appendChild(emptyState);
+  }
+  const consent=document.getElementById('ai-provider-consent');
+  consent.checked=aiProviderConsent;
+  consent.addEventListener('change',()=>{aiProviderConsent=consent.checked;});
+  document.getElementById('ai-chat-new').addEventListener('click',()=>{
+    aiChatHistory=[];
+    renderAIChat();
+  });
+  document.getElementById('ai-chat-form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const input=document.getElementById('ai-chat-input');
+    const message=input.value.trim();
+    if(!message)return;
+    if(!aiProviderConsent){
+      showToast('Please review and accept the AI provider notice before sending.');
+      return;
+    }
+    const {data:{session:currentSession},error:sessionError}=await supabase.auth.getSession();
+    if(sessionError){showToast(sessionError.message);return;}
+    if(!currentSession){
+      navigateToPage('login');
+      showToast('Please log in to continue.');
+      return;
+    }
+    session=currentSession;
+    const sendButton=document.getElementById('ai-chat-send');
+    sendButton.disabled=true;
+    sendButton.textContent='Thinking…';
+    input.disabled=true;
+    appendAIChatMessage(transcript,'user',message);
+    try{
+      const response=await fetch('/api/ai-chat',{
+        method:'POST',
+        headers:{
+          'content-type':'application/json',
+          authorization:`Bearer ${currentSession.access_token}`
+        },
+        body:JSON.stringify({message,history:aiChatHistory.slice(-10),consent:aiProviderConsent})
+      });
+      let result;
+      try{result=await response.json();}catch{throw new Error('The AI service returned an invalid response.');}
+      if(!response.ok)throw new Error(result.error||'The AI companion could not reply.');
+      if(!transcript.isConnected)return;
+      appendAIChatMessage(transcript,'assistant',result.message,{crisis:result.crisis});
+      if(result.crisis){
+        aiChatHistory=[];
+      }else{
+        aiChatHistory.push({role:'user',content:message},{role:'assistant',content:result.message});
+        aiChatHistory=aiChatHistory.slice(-10);
+      }
+      input.value='';
+    }catch(error){
+      if(transcript.isConnected)appendAIChatMessage(transcript,'assistant',error.message||'The AI companion could not reply. Please try again.',{error:true});
+    }finally{
+      sendButton.disabled=false;
+      sendButton.textContent='Send';
+      input.disabled=false;
+      input.focus();
+    }
+  });
 }
 
 async function renderCommunity() {

@@ -273,8 +273,8 @@
           <article class="choice">
             <div class="choice-icon" aria-hidden="true">✧</div>
             <h3>Talk with an AI companion</h3>
-            <p>Secure AI conversations are being prepared. No AI provider is connected yet.</p>
-            <button class="btn btn-soft" type="button" disabled>Not available yet</button>
+            <p>Talk through everyday feelings and explore gentle coping ideas. AI support is not therapy or emergency care.</p>
+            <button class="btn btn-soft" type="button" data-ai-companion>Start a conversation</button>
           </article>
           <article class="choice">
             <div class="choice-icon" aria-hidden="true">☏</div>
@@ -404,7 +404,7 @@
     <div class="dialog-head"><h2 id="picker-title">What feels comfortable today?</h2><button class="icon-btn" data-close aria-label="Close">×</button></div>
     <div class="dialog-body">
       <div class="choice-grid" style="grid-template-columns:1fr">
-        <div class="choice" aria-disabled="true" style="min-height:100px"><h3>✧ AI companion</h3><p style="margin:0">Secure AI support is not available yet.</p></div>
+        <button class="choice" type="button" data-ai-companion style="min-height:100px;text-align:left"><h3>✧ AI wellbeing companion</h3><p style="margin:0">Talk through what is on your mind and explore everyday coping ideas.</p></button>
         <button class="choice" type="button" data-open="journal" style="min-height:100px;text-align:left"><h3>✎ Write in a private journal</h3><p style="margin:0">Save or remove your own entries.</p></button>
         <button class="choice" type="button" data-open="booking" style="min-height:100px;text-align:left"><h3>☏ Request an audio session</h3><p style="margin:0">Choose a preferred day and time.</p></button>
       </div>
@@ -451,6 +451,7 @@
         </div>
         <nav class="dash-nav" id="dash-nav">
           <button type="button" class="active" data-panel="overview">Overview</button>
+          <button type="button" data-panel="ai">AI companion</button>
           <button type="button" data-panel="community">Community</button>
           <button type="button" data-panel="plans">Plans</button>
           <button type="button" data-panel="guides">Guides</button>
@@ -465,6 +466,7 @@
     </div>
   </main>
 
+  <button id="back-to-top" class="back-to-top" type="button" aria-label="Scroll to top" title="Scroll to top" hidden>↑</button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

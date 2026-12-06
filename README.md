@@ -29,12 +29,26 @@ Execute in order:
 - `supabase/migrations/007_account_deletion_retention.sql`
 - `supabase/migrations/008_community_block_controls.sql`
 - `supabase/migrations/009_private_profile_avatars.sql`
+- `supabase/migrations/010_ai_chat_usage_limits.sql`
 
-The schema creates profiles, trials, subscriptions, payments, community content, guide workflows, conversations, messages, audio requests, reports, blocks, notifications, and audit records. Row Level Security is enabled. The third migration backfills accounts created before setup and exposes anonymous usernames for public community rendering. The fourth migration makes Cashfree payment confirmation idempotent and expires trials/subscriptions with a persistent notification from the daily Vercel cron. The fifth migration prevents member self-promotion, guide self-verification, forged notifications, comments on posts that disallow replies, and unauthorized audio-session requests. The sixth removes direct public reads of post/comment author IDs and replaces them with authenticated projections containing anonymous usernames only. The seventh anonymizes retained payment ownership on account deletion and removes customer details from webhook event records. The eighth adds username-based blocking and applies block rules to community feeds, comments, and reactions. The ninth creates a private profile-photo bucket with per-user storage policies.
+The schema creates profiles, trials, subscriptions, payments, community content, guide workflows, conversations, messages, audio requests, reports, blocks, notifications, AI usage limits, and audit records. Row Level Security is enabled. The third migration backfills accounts created before setup and exposes anonymous usernames for public community rendering. The fourth migration makes Cashfree payment confirmation idempotent and expires trials/subscriptions with a persistent notification from the daily Vercel cron. The fifth migration prevents member self-promotion, guide self-verification, forged notifications, comments on posts that disallow replies, and unauthorized audio-session requests. The sixth removes direct public reads of post/comment author IDs and replaces them with authenticated projections containing anonymous usernames only. The seventh anonymizes retained payment ownership on account deletion and removes customer details from webhook event records. The eighth adds username-based blocking and applies block rules to community feeds, comments, and reactions. The ninth creates a private profile-photo bucket with per-user storage policies. The tenth adds a server-enforced daily AI message limit without storing conversation text.
 
-Run each migration once, in numeric order, in Supabase Dashboard → SQL Editor. If migrations 001–004 already ran successfully, run migrations 005–009 in order. If migrations 005–008 are already applied, run only 009. Do not rerun earlier files that create types/tables unless you know they are safe to rerun.
+Run each migration once, in numeric order, in Supabase Dashboard → SQL Editor. If migrations 001–004 already ran successfully, run migrations 005–010 in order. If migrations 001–009 are already applied, run only 010. Do not rerun earlier files that create types/tables unless you know they are safe to rerun.
 
 The dashboard profile menu includes Profile & settings, Privacy, Log out, and Delete account. Profile photos are optional, limited to 5 MB (JPG/PNG/WebP), stored privately, and only accessible to their owner. The header's points marker says “Points not active yet” because a rewards ledger and redemption feature are not implemented; it does not display a fabricated balance.
+
+## AI wellbeing companion
+
+The overview and sidebar link to a real AI chat powered server-side by Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct`). Users must be logged in and explicitly consent to the provider notice before sending a message. Conversation content stays in browser memory and is not saved by this application; an account-only daily usage counter is stored to enforce a limit of 20 messages per account per UTC day. The endpoint asks the model not to diagnose or prescribe and includes a direct crisis-resource response for explicit self-harm language. The feature is not psychotherapy, medical care, or emergency support.
+
+To configure the free-tier provider:
+
+1. Create/sign in to a Cloudflare account and open **Workers AI** in the dashboard.
+2. Use **Use REST API** to create a Workers AI API token with **Workers AI - Read and Edit** permissions and copy your Cloudflare Account ID.
+3. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as server-only environment variables in Vercel. Never use a `VITE_` prefix.
+4. Apply `010_ai_chat_usage_limits.sql` after migrations 001–009 and redeploy.
+
+Cloudflare currently documents a shared free allocation of 10,000 Neurons per day for Workers AI; the feature may become unavailable when the platform-wide allocation or provider rate limits are reached. On Workers Free, requests above the allocation fail; paid usage above the free allocation can incur charges if the Cloudflare account is upgraded to a paid plan. Keep the Cloudflare account on its Free plan to avoid usage-based AI charges. Cloudflare says standard inference inputs and outputs are not retained after processing and are not used to train models; its terms and limited exceptions still apply. The UI links users to the current data-use terms.
 
 To create the first admin, update the profile directly in Supabase after the account exists:
 

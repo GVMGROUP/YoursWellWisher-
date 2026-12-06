@@ -9,7 +9,7 @@ Audit date: 2026-12-06
 - **Server:** Vercel Node serverless handlers under `api/` use `SUPABASE_SERVICE_ROLE_KEY` for account deletion, Cashfree payments/webhooks, and daily cleanup.
 - **Deployment:** `vercel.json` enables clean URLs and one daily cron (`/api/cleanup`). No Vercel project credentials or remote Supabase database connection are available in this workspace, so the live database and deployment cannot be inspected or changed here.
 - **Database:** Four ordered SQL migrations create profiles, trials/subscriptions, payments, community posts/comments/reactions, reports/blocks, guides/requests, conversations/messages, audio request records, notifications, and audit events. There is no migration runner or automated database test suite in the repository.
-- **Dependencies:** Supabase JS and Vite only. No router, UI framework, test runner, AI provider, matching/signaling service, or audio SDK is configured.
+- **Dependencies:** Supabase JS and Vite only. No router, UI framework, or test runner is configured. AI uses the Cloudflare Workers AI REST API without a new package; matching/signaling and audio SDKs are absent.
 - **Environment:** `.env.local` is ignored by Git. It contains only the two Vite public Supabase variable names; secret values were not inspected. `.env.example` lists server-side Supabase and Cashfree settings.
 
 ## Existing capabilities
@@ -23,14 +23,14 @@ Audit date: 2026-12-06
 
 ## Incomplete, demo-only, or absent
 
-- The “AI companion” had been a client-side scripted response, not an AI service. That fake responder has been removed; the entry point now clearly says secure AI is not available until a server-side provider is configured.
+- AI companion now uses a server-side Cloudflare Workers AI endpoint, explicit provider consent, a per-account daily quota, crisis-resource handling, and in-memory-only chat history. It requires Cloudflare credentials and migration 010; it is not medical or emergency care.
 - Stranger matching, queueing, accepted matches, and anonymous stranger messaging are not implemented.
 - Audio UI only saves a preferred time as an `audio_sessions` row; the page explicitly says it does not dispatch a listener. There is no signaling, WebRTC, or call transport.
 - Guide selection is a basic profile list/request. Guide verification, acceptance-to-conversation workflow, availability, ratings, mentor dashboard, and real session delivery are incomplete.
 - Dashboard now has a responsive action-focused overview for existing features, profile settings with private profile photo uploads, and a profile menu for settings, privacy, logout, and account deletion. Mood tracking, reward ledger/redemption, activity sections, and notification management are still absent.
 - Subscription cancellation, renewal automation, grace periods, invoices/receipts, and a complete payment-history UX are absent. Cashfree one-time order integration is not a recurring billing implementation.
 - Community now supports owner deletion and username-based blocking with server-side feed/comment/reaction enforcement. Search/categories, robust moderation workflow, spam controls, block-aware reports, and real-time interaction safeguards remain.
-- No production AI, stranger matching, or real audio feature should be represented as operational until its service and full workflow are implemented and tested.
+- AI still requires Cloudflare setup and deployed validation. Stranger matching and real audio must not be represented as operational until implemented and tested.
 
 ## Security and reliability findings
 
@@ -58,7 +58,7 @@ Audit date: 2026-12-06
 3. **Dashboard foundation:** turn the overview into a useful, responsive authenticated home using only real account data and working routes.
 4. **Subscription and payment lifecycle:** finish server-side entitlement checks, payment history/receipts, cancellation/refund disclosures, and provider-tested webhook workflows.
 5. **Community and private journal:** enforce visibility, comments, report/block rules, moderation, input limits, and ownership with RLS and focused tests.
-6. **AI support:** select/configure a privacy-reviewed provider, implement a server-only API, limits, conversation storage/deletion, crisis handling, and disclose provider processing.
+6. **AI support:** configure Cloudflare Workers AI credentials, apply the server-enforced usage migration, and validate safety and privacy behavior in a deployed staging environment.
 7. **Mentor workflow:** implement applications/verification, approval, requests, participant-safe conversations, schedules, and feedback.
 8. **Stranger matching:** create an atomic matchmaking queue and short-lived session workflow before exposing live chat.
 9. **Audio:** only after real signaling/WebRTC and consent flows exist; document TURN and other possible service costs.
@@ -78,9 +78,12 @@ Audit date: 2026-12-06
 - [x] Add community block/unblock and enforce blocks in database-backed community reads and reactions.
 - [x] Add private profile-photo storage with owner-only policies, profile settings, and account-deletion cleanup.
 - [x] Replace the dashboard website-return button with profile actions and clearly mark rewards points as unavailable until a real ledger exists.
+- [x] Add an AI wellbeing chat to the overview with provider disclosure/consent, server-side inference, a 20-message daily database quota, and immediate-risk guidance.
+- [x] Add a floating back-to-top control for the dashboard's independently scrolling content and landing page.
 - [ ] Apply migration 005 to the Supabase project (requires manual SQL Editor access).
 - [ ] Apply migration 006 before deploying the updated community frontend.
 - [ ] Apply migration 007 before testing account deletion.
 - [ ] Apply migration 008 before testing community blocking.
 - [ ] Apply migration 009 before enabling profile-photo uploads.
+- [ ] Apply migration 010 and configure Cloudflare Workers AI credentials before enabling AI chat.
 - [ ] Run deployed integration tests (requires project credentials and provider test accounts).
